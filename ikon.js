@@ -1,5 +1,6 @@
 // Dibuat oleh alat/tampilan/bangun.mjs. Ikon Lucide, lisensi ISC, https://lucide.dev/license
 const IKON = {
+ "doa": "<path d=\"M11 21v-6.500L7 8.500V4.700a1.200 1.200 0 0 0-2.400 0V13L8 17.500V21M13 21v-6.500l4-6V4.700a1.200 1.200 0 0 1 2.400 0V13L16 17.500V21\"/><path d=\"M11 14.500 9.200 12M13 14.500l1.800-2.500\"/>",
  "kubah": "<path d=\"M12 2v3\"/><path d=\"M5 21v-8c0-3.500 3.500-5 7-8 3.500 3 7 4.500 7 8v8\"/><path d=\"M2 21h20\"/><path d=\"M9.500 21v-4a2.500 2.500 0 0 1 5 0v4\"/>",
  "salinan": "<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/>",
  "rumah": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>",
