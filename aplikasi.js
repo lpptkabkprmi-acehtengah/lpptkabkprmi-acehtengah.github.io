@@ -1740,18 +1740,29 @@ function kecMasjid(ke) {
   kec.data.unit.forEach(function (u) { jumlah[u.kodeKampung] = (jumlah[u.kodeKampung] || 0) + 1; });
   const cari = isianCari('Cari kampung atau masjid', ke.cari), isi = buat('div'), ringkas = buat('p', 'bantuan');
   const kc = kab() && isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan);
-  const saring = isianPilih('Tampilkan', 'Semua kampung', [['belum', 'Belum diisi'], ['ada', 'Ada masjid'], ['tidak', 'Tidak ada masjid']], ke.saring);
+  const saring = isianPilih('Tampilkan', 'Semua kampung', []);
+  const cocokSaring = {
+    belum: function (k) { return !sudahDiisi(k); }, ada: function (k) { return !!masjidDari(k.kode).nama; },
+    tidak: function (k) { return masjidDari(k.kode).status === 'TIDAK'; },
+  };
+  const diKecamatan = function () { return semua.filter(function (k) { return !kc || !kc.nilai() || k.kecamatan === kc.nilai(); }); };
+  /** Angka di pilihan mengikuti kecamatan yang dipilih. */
+  const isiSaring = function (nilai) {
+    const d = diKecamatan();
+    isiPilihan(saring.pilih, 'Semua (' + d.length + ')', [['belum', 'Belum diisi'], ['ada', 'Ada masjid'], ['tidak', 'Tidak ada masjid']].map(function (p) {
+      return [p[0], p[1] + ' (' + d.filter(cocokSaring[p[0]]).length + ')'];
+    }));
+    saring.pilih.value = nilai || '';
+    saring.segarkan();
+  };
   const lagi = tombol('Tampilkan semua', '', function () { ke.semua = true; history.replaceState(ke, ''); isiDaftar(); });
   const isiDaftar = function () {
     const q = polos(cari.nilai()), s = saring.nilai();
-    const lingkup = semua.filter(function (k) { return !kc || !kc.nilai() || k.kecamatan === kc.nilai(); });
+    const lingkup = diKecamatan();
     ringkas.textContent = lingkup.filter(sudahDiisi).length + ' dari ' + lingkup.length + ' kampung sudah diisi';
     const cocok = lingkup.filter(function (k) {
-      const m = masjidDari(k.kode);
-      if (s === 'belum' && sudahDiisi(k)) return false;
-      if (s === 'ada' && !m.nama) return false;
-      if (s === 'tidak' && m.status !== 'TIDAK') return false;
-      return polos(k.nama + ' ' + m.nama).indexOf(q) >= 0;
+      if (s && !cocokSaring[s](k)) return false;
+      return polos(k.nama + ' ' + masjidDari(k.kode).nama).indexOf(q) >= 0;
     });
     const tampilnya = ke.semua ? cocok : cocok.slice(0, MAKS_BARIS);
     let judul = '', ul;
@@ -1777,7 +1788,8 @@ function kecMasjid(ke) {
   };
   cari.addEventListener('input', berubah);
   saring.pilih.addEventListener('change', berubah);
-  if (kc) kc.pilih.addEventListener('change', berubah);
+  if (kc) kc.pilih.addEventListener('change', function () { isiSaring(saring.nilai()); berubah(); });
+  isiSaring(ke.saring);
   isiDaftar();
   pasang([buat('h2', '', 'Data masjid'), gabung(buat('div', kc ? 'penyaring tiga' : 'penyaring'), [cari, kc, saring]), ringkas, isi, lagi], []);
 }
