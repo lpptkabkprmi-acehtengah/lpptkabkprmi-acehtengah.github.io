@@ -1984,20 +1984,19 @@ function perluDiperiksa() {
   };
 }
 
-/** Tombol di daftar Tempat, hanya untuk admin kabupaten: mengosongkan isian. Unitnya tetap ada di daftar. */
-function hapusIsian(li, u) {
-  const b = gabung(tombol('', 'menu buang', function () {
-    yakin('Hapus isian data ' + namaUnit(u) + '? ' + [u.kampung, 'Kecamatan ' + u.kecamatan].filter(Boolean).join(', ') +
-      '. Profil, jumlah santri, foto, dan laporan triwulan yang sedang dibuka akan dikosongkan. Unit, nama ustadz/ah, dan nomor operatornya tetap ada.', 'Ya, hapus isian', function () {
-      ubahKab(b, 'kosongkanUnit', [u.id], null, 'Isian ' + namaUnit(u) + ' sudah dihapus. Unitnya tetap ada dan bisa diisi lagi.', function () {
+/** Ada sesuatu yang bisa dikosongkan: isian operator atau foto. */
+function adaIsian(u) { return statusUnit(u) !== 'kosong' || (u.foto || []).some(Boolean); }
+/** Tombol di halaman unit, hanya untuk admin kabupaten: mengosongkan isian. Unitnya tetap ada, layar tetap di halaman ini. */
+function hapusIsian(u) {
+  const b = tombol('Hapus isian data', 'bahaya', function () {
+    yakin('Hapus isian data ' + namaUnit(u) + '? Profil, jumlah santri, foto, dan laporan triwulan yang sedang dibuka akan dikosongkan. ' +
+      'Unit, nama ustadz/ah, dan nomor operatornya tetap ada.', 'Ya, hapus isian', function () {
+      ubahKab(b, 'kosongkanUnit', [u.id], null, 'Isian sudah dihapus. ' + namaUnit(u) + ' tetap ada dan bisa diisi lagi.', function () {
         [0, 1].forEach(function (i) { delete pratinjau[u.id + '-' + i]; });
       });
     }, true);
-  }), [gambarSvg('hapus')]);
-  b.setAttribute('aria-label', 'Hapus isian ' + namaUnit(u));
-  b.title = 'Hapus isian';
-  li.classList.add('ada-hapus');
-  return gabung(li, [b]);
+  });
+  return berikon(b, 'hapus');
 }
 const MAKS_BARIS = 60;
 function kecDaftar(ke) {
@@ -2038,9 +2037,8 @@ function kecDaftar(ke) {
     const tampilnya = ke.semua ? cocok : cocok.slice(0, MAKS_BARIS);
     ul.replaceChildren.apply(ul, tampilnya.map(function (c) {
       const x = c[0], u = x.u;
-      const b = baris(huruf(u.nama), namaUnit(u), c[1] ? c[1] : [kc && !kc.nilai() ? u.kecamatan : u.kampung, STATUS[x.status]].filter(Boolean).join(' · '),
+      return baris(huruf(u.nama), namaUnit(u), c[1] ? c[1] : [kc && !kc.nilai() ? u.kecamatan : u.kampung, STATUS[x.status]].filter(Boolean).join(' · '),
         function () { bukaUnit(u.id); }, c[1] ? '' : x.status);
-      return kab() && (x.status !== 'kosong' || (u.foto || []).some(Boolean)) ? hapusIsian(b, u) : b;
     }));
     ul.hidden = !cocok.length;
     kosong.hidden = !!cocok.length;
@@ -2378,6 +2376,7 @@ function aturUnitKab(u) {
   const isi = [];
   isi.push(berikon(tombol('Ubah no unit atau kecamatan', '', function () { pergi({ layar: 'k-ubah', unit: u.id }); }), 'ubah'));
   if (!u.cabang) isi.push(berikon(tombol('Gabungkan karena tercatat dua kali', '', function () { pergi({ layar: 'k-gabung', unit: u.id }); }), 'gabung'));
+  if (adaIsian(u)) isi.push(hapusIsian(u));
   return isi;
 }
 function kabUbah() {
