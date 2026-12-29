@@ -322,6 +322,24 @@ ul.petak .baris { flex-direction: column; align-items: flex-start; justify-conte
 ul.petak .teks { flex: none; } ul.petak .panah { display: none; }
 .lebar .layar > ul.petak { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; background: none; }
 
+/* Pilihan yang bisa dicari, pengganti dropdown bawaan HP */
+.pemilih { display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 10px 16px; border-color: #b7c9c3; color: var(--tinta); text-align: left; font-weight: 500; }
+.pemilih span { flex: 1; min-width: 0; } .pemilih b { display: block; font-weight: 700; line-height: 1.35; } .pemilih small { display: block; color: var(--redup); font-size: 15px; }
+.pemilih.kosong b { color: var(--redup); font-weight: 500; }
+.pemilih svg { width: 24px; flex: none; color: var(--hijau); }
+.daftar-pilih { width: 100%; max-width: 560px; max-height: 85dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 24px 24px 0 0; background: var(--latar); color: var(--tinta); overflow: auto; }
+.daftar-pilih::backdrop { background: rgba(4, 40, 33, .55); }
+.daftar-pilih[open] { animation: naik .22s var(--gerak); }
+@keyframes naik { from { transform: translateY(30px); opacity: 0; } }
+.kepala-pilih { position: sticky; top: 0; z-index: 1; padding: 14px 16px 2px; background: var(--latar); border-bottom: 1px solid var(--garis); }
+.kepala-pilih > div { display: flex; align-items: center; gap: 12px; } .kepala-pilih h2 { flex: 1; margin: 0; font-size: 21px; }
+.kepala-pilih button { width: auto; min-height: 44px; padding: 0 8px; }
+.kepala-pilih label { margin: 0 0 10px; }
+.daftar-pilih ul { margin: 12px 16px 20px; } .daftar-pilih .bantuan { margin: 16px; }
+.daftar-pilih li.penuh .baris { min-height: 64px; }
+.daftar-pilih li.penuh .baris.terpilih { background: var(--hijau-muda); box-shadow: inset 4px 0 0 var(--hijau); }
+@media (min-width: 640px) { .daftar-pilih { margin: auto; border-radius: 24px; } }
+
 @media (hover: hover) {
   button:not(.utama):not(:disabled):hover, .tautan:not(.utama):hover { background: var(--hijau-muda); } .utama:hover { background: var(--hijau-tua); }
 }
