@@ -400,7 +400,7 @@ function gambar(ke) {
   ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
     'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju,
-    'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
+    'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-akun': kabAkun, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
   arah = '';
   tampil('layar-isi');
   if (ke.y) window.scrollTo(0, ke.y);
@@ -487,6 +487,7 @@ function mundur(ke) {
   if (ke.layar === 'quran') return ke.surah ? { layar: 'quran' } : awal();
   if (/^k-(nomor|link|ubah|gabung)$/.test(ke.layar)) return depan;
   if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul)$/.test(ke.layar)) return { layar: 'k-awal' };
+  if (ke.layar === 'k-akun') return { layar: 'k-isi-kab', kunci: ke.kunci };
   if (ke.layar === 'k-isi-kab') return { layar: 'k-kabupaten' };
   if (ke.layar === 'k-isi-admin') return { layar: 'k-admin' };
   if (ke.layar === 'k-setuju') return { layar: 'k-periksa' };
@@ -2499,9 +2500,9 @@ function kabAdmin() {
 /** Admin kabupaten boleh beberapa orang, masing-masing dengan nomor dan password sendiri. */
 function kabKabupaten() {
   const d = kec.data.adminKab || [];
-  pasang([buat('h2', '', 'Admin kabupaten'), buat('p', 'bantuan', 'Semua admin di sini punya hak yang sama. Tekan namanya bila lupa password atau berganti orang.'),
+  pasang([buat('h2', '', 'Admin kabupaten'), buat('p', 'bantuan', 'Tekan namanya bila lupa password atau berganti orang. Akun admin utama hanya bisa diubah oleh dirinya sendiri.'),
     gabung(buat('ul'), d.map(function (a) {
-      return baris(huruf(namaSaja(a.nama)), (namaSaja(a.nama) || 'Belum ada nama') + (a.saya ? ' (Anda)' : ''), tulisNomor(a.hp) + (a.sudah ? '' : ' · belum membuat password'),
+      return baris(huruf(namaSaja(a.nama)), (namaSaja(a.nama) || 'Belum ada nama') + (a.saya ? ' (Anda)' : ''), (a.utama ? 'Admin utama · ' : '') + tulisNomor(a.hp) + (a.sudah ? '' : ' · belum membuat password'),
         function () { pergi({ layar: 'k-isi-kab', kunci: a.kunci }); }, a.sudah ? 'selesai' : 'kurang');
     }))], [berikon(tombol('Tambah admin kabupaten', 'utama', function () { pergi({ layar: 'k-isi-kab' }); }), 'tambah')]);
 }
@@ -2509,12 +2510,20 @@ function kabIsiKab(ke) {
   const semua = kec.data.adminKab || [], a = ke.kunci && semua.find(function (x) { return x.kunci === ke.kunci; });
   if (ke.pesan) return layarPesan(ke.pesan, ke.hp);
   if (ke.kunci && !a) return pasang([buat('h2', '', 'Admin ini sudah dicabut')], []);
+  if (a && a.utama && !a.saya) {
+    return pasang([ikon('perisai'), buat('h2', '', a.nama), kartu('Admin utama', tulisNomor(a.hp)),
+      buat('p', 'bantuan', 'Akun ini hanya bisa diubah oleh orangnya sendiri, dan tidak bisa dicabut.')], []);
+  }
   const nama = isianTeks('Nama lengkap', a ? a.nama : '', 80), hp = isianTeks('Nomor HP', a ? tulisNomor(a.hp) : '', 20);
   hp.querySelector('input').inputMode = 'tel';
-  const simpanNama = a && tombol('Simpan nama', a.saya ? 'utama' : '', function () {
+  const simpanNama = a && tombol('Simpan nama', a.saya && !a.utama ? 'utama' : '', function () {
     if (!nama.nilai()) return salahIsi('Tulis namanya dulu.');
     ubahKab(simpanNama, 'gantiNamaSupervisor', [a.kunci, nama.nilai()], null, 'Nama tersimpan.');
   });
+  if (a && a.saya && a.utama) {
+    return pasang([ikon('perisai'), buat('h2', '', 'Akun Anda'), kartu(tulisNomor(a.hp), 'Admin utama · tidak bisa dicabut'), nama, simpanNama], [
+      berikon(tombol('Ganti password atau nomor', 'utama', function () { pergi({ layar: 'k-akun', kunci: a.kunci }); }), 'kunci')]);
+  }
   if (a && a.saya) {
     return pasang([ikon('perisai'), buat('h2', '', 'Akun Anda'), kartu(tulisNomor(a.hp), 'Nomor HP'), nama,
       buat('p', 'bantuan', 'Ganti nomor atau reset password dilakukan oleh admin kabupaten yang lain.')], [simpanNama]);
@@ -2541,6 +2550,39 @@ function kabIsiKab(ke) {
             gambar(lanjut);
           });
         });
+      });
+    });
+  });
+}
+/** Hanya untuk admin utama. Password lama selalu diminta, supaya HP yang dipinjam tidak bisa mengambil alih akun. */
+function kabAkun() {
+  const a = (kec.data.adminKab || []).find(function (x) { return x.saya && x.utama; });
+  if (!a) return pasang([buat('h2', '', 'Halaman ini khusus admin utama')], []);
+  const lama = isianSandi('Password sekarang', 'current-password'), baru = isianSandi('Password baru (kosongkan bila tidak diganti)', 'new-password');
+  const ulang = isianSandi('Tulis password baru sekali lagi', 'new-password'), hp = isianTeks('Nomor HP', tulisNomor(a.hp), 20), simpan = tombol('Simpan', 'utama');
+  const isi = function (l) { return l.querySelector('input').value.trim(); };
+  hp.querySelector('input').type = 'tel';
+  pasang([ikon('kunci'), buat('h2', '', 'Ganti password atau nomor'), lama, baru, ulang, hp,
+    buat('p', 'bantuan', 'Password minimal 8 huruf atau angka, tanpa spasi. HP ini tetap masuk, HP lain dengan akun ini akan keluar.')], [simpan], function () {
+    const nomor = polosNomor(hp.nilai());
+    if (!isi(lama)) return salahIsi('Tulis password yang sekarang dulu.');
+    if (isi(baru) && !/^\S{8,64}$/.test(isi(baru))) return salahIsi('Password minimal 8 huruf atau angka, tanpa spasi.');
+    if (isi(baru) !== isi(ulang)) return salahIsi('Kedua password baru belum sama.');
+    if (!nomor) return salahIsi('Nomor HP belum benar. Contoh: 0812 3456 7890.');
+    if (!isi(baru) && nomor === a.hp) return salahIsi('Belum ada yang diganti.');
+    aksi(simpan, function () {
+      return kirimLalu('ubahAkunUtama', [isi(lama), isi(baru), nomor], true).then(function (d) {
+        token = d.token;
+        kec.kunci = d.kunci;
+        kec.data = d.data;
+        kec.segar = Date.now();
+        simpananKec.pasang(JSON.stringify({ kunci: d.kunci }));
+        ingatData();
+        pergi({ layar: 'k-isi-kab', kunci: a.kunci }, true, 'mundur');
+        pesan('Akun Anda sudah diperbarui.');
+      }, function (g) {
+        if (g.jenis !== 'JARINGAN') throw g;
+        throw { pesan: 'Sinyal terganggu. Perubahannya mungkin sudah tersimpan. Bila diminta masuk lagi, pakai password yang baru.' };
       });
     });
   });
@@ -2754,7 +2796,7 @@ function tanyaPassword(nomor, kecamatan, baru) {
   layarMasuk([ikon('kunci'), buat('h2', '', baru ? 'Buat password Ustadz/ah' : 'Masukkan password'),
     kartu(wilayahAdmin(kecamatan), tulisNomor(nomor))].concat(kolom, buat('p', 'bantuan', baru
     ? 'Minimal 8 huruf atau angka, tanpa spasi. Mohon diingat dan jangan diberikan ke orang lain.'
-    : kecamatan === 'KABUPATEN' ? 'Lupa password? Minta admin kabupaten lain mengaturnya ulang.' : 'Lupa password? Hubungi admin kabupaten.')), [ya], function () {
+    : kecamatan === 'KABUPATEN' ? 'Lupa password? Minta admin kabupaten lain mengaturnya ulang. Admin utama mengaturnya lewat Google Sheets.' : 'Lupa password? Hubungi admin kabupaten.')), [ya], function () {
     const sandi = kolom[0].querySelector('input').value.trim();
     if (!sandi) return salahIsi('Tulis passwordnya dulu.');
     if (baru && !/^\S{8,64}$/.test(sandi)) return salahIsi('Password minimal 8 huruf atau angka, tanpa spasi.');
