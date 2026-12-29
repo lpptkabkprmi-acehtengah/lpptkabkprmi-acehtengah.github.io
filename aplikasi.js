@@ -2061,7 +2061,9 @@ function kecPeriksa() {
     return [ket(x.idTpa, s ? s[1] : x.jenis, [x.keterangan, tanggal(x.waktu), lewat(x)].filter(Boolean).join(' · ')),
       kab() ? tombol('Buka', 'utama', function () { bukaUnit(x.idTpa); }, namaUnit(unitKec(x.idTpa))) : putus('putuskanKoreksi', x, 'jenis', 'DITERUSKAN', 'Teruskan', 'utama'),
       putus('putuskanKoreksi', x, 'jenis', 'SELESAI', 'Selesai', '', 'Tandai laporan ini sudah selesai?')];
-  }, function (x) { return ['Hapus laporan kesalahan ' + namaUnit(unitKec(x.idTpa)) + '? Laporan ini hilang dari daftar. Data unit tidak berubah.', ['KOREKSI', x.idTpa, x.jenis, x.keterangan], function () { kec.data.koreksi = kec.data.koreksi.filter(function (y) { return y !== x; }); }]; });
+  }, function (x) { return ['Hapus laporan kesalahan ' + namaUnit(unitKec(x.idTpa)) + '? Laporan ini hilang dari daftar. Data unit tidak berubah.', ['KOREKSI', x.idTpa, x.jenis, x.keterangan], function () {
+    kec.data.koreksi = kec.data.koreksi.filter(function (y) { return y.idTpa !== x.idTpa || y.jenis !== x.jenis || y.keterangan !== x.keterangan; });
+  }]; });
   bagian('Usulan unit TPA baru', 'Dari supervisor. Bila disetujui, unitnya langsung masuk daftar.', cek.unit, function (x) {
     const mirip = kec.data.unit.filter(function (u) { return u.kecamatan === x.kecamatan && polos(u.nama) === polos(x.nama); });
     const putuskan = function (putusan, teks, kelas) {
@@ -2077,7 +2079,7 @@ function kecPeriksa() {
       x.keterangan && buat('p', 'ket', x.keterangan), buat('p', 'ket', 'Diusulkan ' + tanggal(x.waktu)),
       mirip.length > 0 && buat('p', 'ket kurang', 'Nama ini sudah ada di ' + mirip.map(function (u) { return u.kampung || 'kampung lain'; }).join(', ') + '. Mohon dipastikan.')]),
     putuskan('DISETUJUI', 'Setujui', 'utama'), putuskan('DITOLAK', 'Tolak', 'bahaya')];
-  }, function (x) { return ['Hapus usulan unit ' + x.nama + '? Usulan ini hilang dari semua daftar, juga di HP supervisor.', ['USULAN_UNIT', x.id], function () { kec.data.usulanUnit = kec.data.usulanUnit.filter(function (y) { return y !== x; }); }]; });
+  }, function (x) { return ['Hapus usulan unit ' + x.nama + '? Usulan ini hilang dari semua daftar, juga di HP supervisor.', ['USULAN_UNIT', x.id], function () { kec.data.usulanUnit = kec.data.usulanUnit.filter(function (y) { return y.id !== x.id; }); }]; });
   bagian('Jumlah santri di bawah ketentuan', 'Operator menyatakan jumlahnya memang benar. Setujui bila alasannya sesuai.', cek.santri, function (u) {
     const x = u.izin;
     const putuskan = function (putusan, teks, kelas) {
@@ -2090,7 +2092,7 @@ function kecPeriksa() {
     };
     return [ket(u.id, x.santri + ' santri untuk ' + x.ustadz + ' ustadz/ah (minimal ' + minimalSantri(x.ustadz) + ')', 'Alasan: ' + x.alasan + ' · ' + tanggal(x.waktu)),
       putuskan('DISETUJUI', 'Setujui', 'utama'), putuskan('DITOLAK', 'Tolak', 'bahaya'), tombol('Buka', '', function () { bukaUnit(u.id); }, namaUnit(u))];
-  }, function (u) { return ['Hapus pengajuan jumlah santri ' + namaUnit(u) + '? Jumlah santrinya tetap tersimpan, dan operator diminta memperbaikinya.', ['IZIN_SANTRI', u.izin.id], function () { u.izin = null; }]; });
+  }, function (u) { return ['Hapus pengajuan jumlah santri ' + namaUnit(u) + '? Jumlah santrinya tetap tersimpan, dan operator diminta memperbaikinya.', ['IZIN_SANTRI', u.izin.id], function () { unitKec(u.id).izin = null; }]; });
   if (kab()) pendaftar();
   if (kab() && isi.length > 1) isi.splice(1, 0, buat('p', 'bantuan', 'Tekan gambar tempat sampah untuk menghapus yang hanya percobaan.'));
   if (isi.length === 1) isi.push(kosongan('centang', 'Alhamdulillah, tidak ada yang menunggu.'));
@@ -2578,10 +2580,12 @@ function terimaKec(d, cap) {
   }
   if (perubahan !== cap || mengirim || Object.keys(tertunda).length || !/^k-/.test(posisi.layar)) return;
   const sama = JSON.stringify(kec.data) === JSON.stringify(d);
-  kec.data = d;
   kec.segar = Date.now();
+  // Bila isinya sama, data lama tetap dipakai karena tombol di layar masih merujuk ke sana.
+  if (sama) return;
+  kec.data = d;
   // Halaman laporan tidak digambar ulang supaya pilihan triwulan tidak hilang.
-  if (!sama && !sibuk && /^k-(awal|periksa|riwayat)$/.test(posisi.layar)) gambar(Object.assign({}, posisi, { y: window.scrollY }));
+  if (!sibuk && /^k-(awal|periksa|riwayat)$/.test(posisi.layar)) gambar(Object.assign({}, posisi, { y: window.scrollY }));
 }
 function segarkanKec() {
   if (!token || kec.memuat || Date.now() - (kec.segar || 0) < 60000) return;
