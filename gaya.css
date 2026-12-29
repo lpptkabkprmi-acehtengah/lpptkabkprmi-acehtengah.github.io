@@ -1,11 +1,12 @@
 @font-face { font-family: 'Plus Jakarta Sans'; src: url(huruf.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
 @font-face { font-family: Amiri; src: url(huruf-arab.woff2) format('woff2'); font-display: swap; }
 :root {
-  /* Hijau tua diambil dari logo resmi. */
-  --hijau: #07491a; --hijau-tua: #033c05; --hijau-muda: #e8f0e8; --emas: #c8a24c;
-  --tinta: #131c14; --redup: #4d5b51; --garis: #dde4db; --latar: #f3f5ef; --merah: #a8261d; --merah-muda: #fdeeeb;
+  /* Hijau toska dengan aksen emas. */
+  --hijau: #0b6e5f; --hijau-tua: #075246; --hijau-muda: #e2f3ef; --emas: #f0b042; --toska: #0f8a75;
+  --gradasi: linear-gradient(135deg, #0f8a75 0%, #075246 75%);
+  --tinta: #131c14; --redup: #4d5b51; --garis: #dde4db; --latar: #f2f8f6; --merah: #a8261d; --merah-muda: #fdeeeb;
   --bayang: 0 1px 2px rgba(3, 40, 8, .05); --kop: 66px; --nav: 64px; --gerak: cubic-bezier(.2, .7, .2, 1);
-  --pola: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23c8a24c' stroke-opacity='.17'%3E%3Cpath d='M18 18h36v36H18zM36 10.5L61.5 36 36 61.5 10.5 36zM36 0v10.5M36 61.5V72M0 36h10.5M61.5 36H72'/%3E%3C/svg%3E");
+  --pola: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23ffffff' stroke-opacity='.09'%3E%3Cpath d='M18 18h36v36H18zM36 10.5L61.5 36 36 61.5 10.5 36zM36 0v10.5M36 61.5V72M0 36h10.5M61.5 36H72'/%3E%3C/svg%3E");
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -204,6 +205,7 @@ details { margin: 0 0 16px; } summary { min-height: 48px; padding: 8px 0; cursor
   .lebar .layar > ul:not(.angka) { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--garis); }
   .lebar .layar > ul:not(.angka) > li { background: #fff; border: 0; } .lebar .layar > ul:not(.angka) > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .gerbang { display: grid; grid-template: auto 1fr / 1fr 1fr; background: linear-gradient(90deg, var(--hijau-tua) 50%, var(--latar) 50%); }
+  .gerbang .gapura { background: var(--pola) center, var(--gradasi); }
   .gerbang #atas { grid-area: 1 / 2; background: none; } .gerbang #kop { max-width: 560px; height: 120px; margin: 0 auto; }
   .gerbang #pesan { grid-area: 1 / 2; align-self: end; }
   .gerbang #layar-masuk { display: contents; }
@@ -272,7 +274,7 @@ ul, fieldset, .kartu, .foto { box-shadow: 0 6px 18px -14px rgba(3, 40, 8, .45); 
 @keyframes muncul { from { opacity: 0; transform: translateY(16px); } }
 
 @media (min-width: 960px) {
-  #layar-peran:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; max-width: none; }
+  #layar-peran:not([hidden]) { background: var(--pola) center top, var(--gradasi); display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; max-width: none; }
   .salam { display: flex; flex-direction: column; justify-content: center; }
   .salam h1 { font-size: 48px; } .salam .bismillah { font-size: 40px; }
   .peran { display: flex; flex-direction: column; justify-content: center; padding: 40px; border: 0; border-left: 4px solid var(--emas); border-radius: 0; }
@@ -281,7 +283,7 @@ ul, fieldset, .kartu, .foto { box-shadow: 0 6px 18px -14px rgba(3, 40, 8, .45); 
   #nav button, #nav button:hover { color: #e3ece3; } #nav button:not(:disabled):hover, #nav button:active { background: rgba(255, 255, 255, .1); }
   #nav [aria-current], #nav [aria-current]:hover { background: rgba(255, 255, 255, .14); color: #fff; }
   .penanda { background: var(--emas); }
-  .gerbang #atas { border: 0; } .gerbang #kop p { color: var(--redup); } .gerbang #kop strong { color: var(--hijau-tua); }
+  .gerbang #atas { border: 0; background: none; } .gerbang #kop p { color: var(--redup); } .gerbang #kop strong { color: var(--hijau-tua); }
   .gapura { padding-top: 40px; }
 }
 
@@ -293,6 +295,33 @@ ul, fieldset, .kartu, .foto { box-shadow: 0 6px 18px -14px rgba(3, 40, 8, .45); 
   .bertab .aksi { bottom: calc(var(--nav) + env(safe-area-inset-bottom)); }
   .bertab #pesan { top: 0; }
 }
+/* ---------- Tema toska ---------- */
+.sampul, #atas, #layar-peran, .gapura { background: var(--pola) center top, var(--gradasi); }
+#layar-memuat { color: #fff; background: var(--pola) center, var(--gradasi); }
+#layar-memuat .merek { color: #fff; } #layar-memuat #memuat-teks { color: #dcf1ec; }
+.logo-besar { gap: 16px; } .logo-besar img { height: 96px; padding: 8px; border-radius: 22px; background: #fff; box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .5); }
+.garis-muat { background: rgba(255, 255, 255, .25); }
+/* Siluet masjid dengan bulan sabit di pojok kartu sapaan */
+.sampul { position: relative; overflow: hidden; border-radius: 22px; }
+.sampul::after { content: ''; position: absolute; right: -6px; top: 6px; width: 150px; height: 110px; opacity: .2; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 110' fill='%23fff'%3E%3Cpath d='M10 110V62h8v-10l4-10 4 10v10h8v48zM116 110V62h8v-10l4-10 4 10v10h8v48zM42 110V76c0-17 14-25 33-40 19 15 33 23 33 40v34H84v-16a9 9 0 0 0-18 0v16zM74 22h2v14h-2zM128 6a14 14 0 1 0 8 25 17 17 0 0 1-8-25z'/%3E%3C/svg%3E") no-repeat; }
+.sampul > * { position: relative; z-index: 1; }
+button, .tautan { border-radius: 16px; }
+input:not([type=radio]):not([type=checkbox]), select, textarea, .pilihan span { border-radius: 16px; }
+ul, fieldset, .kartu, .foto { border-radius: 20px; }
+.utama, .tautan.utama { background: var(--gradasi); border-color: var(--hijau); }
+.kartu { border-left-width: 1px; border-left-color: var(--garis); }
+.daftar-peran button { border-radius: 20px; min-height: 90px; }
+.peran { border-top: 0; }
+#nav button, #nav [aria-current] { border-radius: 0; }
+#m-pasang { display: block; max-width: 480px; margin: 16px auto 0; }
+/* Menu pengaturan berbentuk petak */
+ul.petak { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border: 0; background: none; box-shadow: none; overflow: visible; }
+ul.petak > li, .lebar .layar > ul.petak > li { border: 1px solid var(--garis); border-radius: 18px; background: #fff; box-shadow: 0 8px 18px -14px rgba(3, 40, 8, .45); }
+ul.petak .baris { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; height: 100%; padding: 16px 14px; border-radius: 18px; font-size: 17px; }
+ul.petak .teks { flex: none; } ul.petak .panah { display: none; }
+.lebar .layar > ul.petak { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; background: none; }
+
 @media (hover: hover) {
   button:not(.utama):not(:disabled):hover, .tautan:not(.utama):hover { background: var(--hijau-muda); } .utama:hover { background: var(--hijau-tua); }
 }

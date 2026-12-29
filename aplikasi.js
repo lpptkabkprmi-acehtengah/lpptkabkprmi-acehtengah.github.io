@@ -330,6 +330,7 @@ function gambar(ke) {
   dataSegar = null;
   // Riwayat browser bisa berisi layar dari peran lain atau unit yang sudah tidak ada.
   if (kec ? /^(beranda|akun|masuk)$/.test(ke.layar) : /^k-/.test(ke.layar)) ke = awal();
+  if (ke.layar === 'masjid' && !adaMasjid()) ke = awal();
   if (kec && !kab() && LAYAR_KAB.test(ke.layar)) ke = awal();
   if (!kec && ke.layar === 'laporan' && !unit.some(function (u) { return u.laporan; })) ke = awal();
   if (kec && ke.unit) {
@@ -345,7 +346,7 @@ function gambar(ke) {
   el('bar-maju').value = (ke.i || 0) + 1;
   el('bar-judul').textContent = maju ? 'Pertanyaan ' + (ke.i + 1) + ' dari ' + LANGKAH.length : kab() ? 'Admin kabupaten' : kec ? wilayahAdmin(kec.data.kecamatan) : '';
   el('bar-kembali').hidden = !mundur(ke);
-  ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, laporan: gambarLaporan,
+  ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, laporan: gambarLaporan, masjid: gambarMasjid, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
     'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju,
     'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
@@ -362,7 +363,7 @@ function tampil(id) {
   el('bar').hidden = !isi || !!tab;
   if (!isi || tab) el('bar-maju').hidden = true;
   el('aplikasi').className = 'aplikasi' + (tab ? ' bertab' : '') + (id === 'layar-masuk' ? ' gerbang' : '') +
-    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-nonaktif)$/.test(posisi.layar) ? ' lebar' : '');
+    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-nonaktif|k-masjid)$/.test(posisi.layar) ? ' lebar' : '');
   if (tab) gambarNav(tab);
   window.scrollTo(0, 0);
 }
@@ -379,13 +380,14 @@ function menu() {
   }
   const m = [['data', 'rumah', 'Data'], ['akun', 'orang', 'Akun']];
   if (unit.some(function (u) { return u.laporan; })) m.splice(1, 0, ['laporan', 'laporan', 'Laporan', unit.filter(belumLapor).length]);
+  if (adaMasjid()) m.splice(m.length - 1, 0, ['masjid', 'kubah', 'Masjid']);
   return m;
 }
 /** Menu yang sedang dibuka, atau kosong bila layar ini memakai tombol Kembali. */
 function menuAktif(ke) {
   if (!ke.layar || ke.layar === 'masuk' || (!kec && !unit.length) || mundur(ke)) return '';
   if (kec) return /^k-(awal|periksa|daftar|riwayat|laporan)$/.test(ke.layar) ? ke.layar : '';
-  return { beranda: 'data', ringkas: 'data', laporan: 'laporan', akun: 'akun' }[ke.layar] || '';
+  return { beranda: 'data', ringkas: 'data', laporan: 'laporan', masjid: 'masjid', akun: 'akun' }[ke.layar] || '';
 }
 function gambarNav(aktifnya) {
   const nav = el('nav'), m = menu(), tanda = m.map(function (x) { return x[0]; }).join();
@@ -427,12 +429,13 @@ function mundur(ke) {
   const depan = kec ? { layar: 'k-unit', unit: idUnit } : { layar: 'beranda' };
   if (ke.layar === 'k-awal') return null;
   if (/^k-(nomor|link|ubah|gabung)$/.test(ke.layar)) return depan;
-  if (/^k-(admin|pejabat|tambah|nonaktif|salinan)$/.test(ke.layar)) return { layar: 'k-awal' };
+  if (/^k-(admin|pejabat|tambah|nonaktif|salinan|masjid)$/.test(ke.layar)) return { layar: 'k-awal' };
   if (ke.layar === 'k-isi-admin') return { layar: 'k-admin' };
   if (ke.layar === 'k-setuju') return { layar: 'k-periksa' };
   if (ke.layar === 'k-unit') return kec.asal || { layar: 'k-daftar' };
   if (/^k-/.test(ke.layar)) return null;
   if (ke.layar === 'akun') return null;
+  if (ke.layar === 'masjid') return ke.dari || (kec ? depan : null);
   if (ke.layar === 'laporan') return ke.dari || (kec ? depan : null);
   if (ke.layar === 'langkah') {
     if (ke.orang) return { layar: 'langkah', unit: idUnit, i: ke.i, ubah: ke.ubah, semua: true };
@@ -1066,13 +1069,15 @@ function gambarFoto(ke) {
   pasang(isi, [tombol(ke.ubah || ada.some(Boolean) ? 'Selesai' : 'Lewati, kirim nanti', ada.some(Boolean) ? 'utama' : '', function () { lanjut(ke); })]);
 }
 function kotakFoto(ke, u, i) {
-  const kunci = u.id + '-' + i, terisi = (u.foto || [])[i], kotak = buat('div', 'foto'), input = buat('input');
+  const masjid = i === 2, apa = masjid ? 'masjid' : String(i + 1);
+  const kunci = u.id + '-' + i, terisi = masjid ? !!(u.masjid && u.masjid.foto) : (u.foto || [])[i], kotak = buat('div', 'foto'), input = buat('input');
   input.type = 'file';
   input.accept = 'image/*';
   input.hidden = true;
-  const pilih = tombol(terisi ? 'Ganti' : i ? 'Tambah foto kedua' : 'Ambil atau pilih foto', terisi ? '' : 'utama', function () { input.click(); }, terisi ? 'foto ' + (i + 1) : '');
+  const pilih = tombol(terisi ? 'Ganti' : i === 1 ? 'Tambah foto kedua' : 'Ambil atau pilih foto', terisi ? '' : 'utama', function () { input.click(); }, terisi ? 'foto ' + apa : '');
   const berubah = function (nilai, gambarBaru) {
-    u.foto = [0, 1].map(function (n) { return n === i ? nilai : !!(u.foto || [])[n]; });
+    if (masjid) u.masjid = Object.assign({}, u.masjid, { foto: nilai });
+    else u.foto = [0, 1].map(function (n) { return n === i ? nilai : !!(u.foto || [])[n]; });
     gambarBaru ? pratinjau[kunci] = gambarBaru : delete pratinjau[kunci];
     perubahan++;
     if (posisi === ke) gambar(ke);
@@ -1093,21 +1098,21 @@ function kotakFoto(ke, u, i) {
   if (pratinjau[kunci]) {
     const img = buat('img');
     img.src = pratinjau[kunci];
-    img.alt = 'Foto pembelajaran ' + (i + 1);
+    img.alt = masjid ? 'Foto masjid' : 'Foto pembelajaran ' + (i + 1);
     kotak.append(img);
   } else {
-    kotak.append(gabung(buat('div', 'foto-kosong'), [gambarSvg(IKON.kamera), buat('p', '', terisi ? 'Foto ' + (i + 1) + ' sudah terkirim' : 'Foto ' + (i + 1))]));
+    kotak.append(gabung(buat('div', 'foto-kosong'), [gambarSvg(IKON.kamera), buat('p', '', masjid ? (terisi ? 'Foto masjid sudah terkirim' : 'Foto masjid') : terisi ? 'Foto ' + (i + 1) + ' sudah terkirim' : 'Foto ' + (i + 1))]));
   }
   if (!terisi) return gabung(kotak, [input, pilih]);
   const lihat = !pratinjau[kunci] && tombol('Lihat', '', function () {
     aksi(lihat, function () {
       return kirimLalu('ambilFoto', [u.id, i + 1]).then(function (b) { pratinjau[kunci] = 'data:image/jpeg;base64,' + b; if (posisi === ke) gambar(ke); });
     });
-  }, 'foto ' + (i + 1));
+  }, 'foto ' + apa);
   const hapus = tombol('Hapus', 'bahaya', function () {
     if (!confirm('Hapus foto ini?')) return;
     aksi(hapus, function () { return kirimLalu('hapusFoto', [u.id, i + 1]).then(function () { berubah(false); }); });
-  }, 'foto ' + (i + 1));
+  }, 'foto ' + apa);
   return gabung(kotak, [input, gabung(buat('div', 'foto-aksi'), [lihat, pilih, hapus])]);
 }
 /** Memperkecil foto di HP: sisi terpanjang 1280 px, JPEG, sekitar 300 KB dan tidak pernah lebih dari 1 MB. */
@@ -1126,6 +1131,89 @@ function perkecil(berkas) {
     if (url.length * 0.75 > 1000 * 1024) throw { jenis: 'ISIAN', pesan: 'Foto terlalu besar. Mohon pilih foto lain.' };
     return url;
   }, function () { throw { jenis: 'ISIAN', pesan: 'Foto ini tidak bisa dibuka. Mohon pilih foto lain.' }; });
+}
+
+// ---------- Data masjid ----------
+const JENIS_MASJID = [['Masjid', 'Masjid'], ['Menasah', 'Menasah'], ['Mushalla', 'Mushalla'], ['Lainnya', 'Lainnya']];
+function adaMasjid() { return (kec ? kec.data.unit : unit).some(function (u) { return u.masjid; }); }
+function barisMasjid(u, ket, klik) {
+  const m = u.masjid || {};
+  return baris('kubah', m.nama || 'Belum diisi', ket, klik, m.nama && m.foto ? '' : 'kurang');
+}
+function ketMasjid(u) {
+  const m = u.masjid || {};
+  return [namaUnit(u), m.jenis, m.nama && !m.foto && 'belum ada foto'].filter(Boolean).join(' · ');
+}
+/** Operator dengan beberapa tempat mengaji memilih dulu yang mana. */
+function gambarMasjid(ke) {
+  if (!ke.unit && unit.length > 1) {
+    return pasang([buat('h2', '', 'Data masjid'), buat('p', 'bantuan', 'Pilih tempat mengajinya.'), gabung(buat('ul'), unit.map(function (u) {
+      return barisMasjid(u, ketMasjid(u), function () { pergi({ layar: 'masjid', unit: u.id, dari: { layar: 'masjid' } }); });
+    }))], []);
+  }
+  if (!ke.unit) idUnit = unit[0].id;
+  const u = kini(), m = u.masjid || {};
+  const nama = isianTeks('Nama masjid, menasah, atau mushalla', m.nama, 100);
+  const jenis = kelompok('radio', 'jenis-masjid', JENIS_MASJID, [m.jenis]);
+  jenis.setAttribute('aria-label', 'Jenis');
+  const alamat = isianTeks('Alamat atau dusun (boleh kosong)', m.alamat, 150);
+  const simpan = tombol('Simpan data masjid', 'utama');
+  pasang([buat('h2', '', 'Data masjid'), buat('p', 'bantuan', namaUnit(u) + (u.kampung ? ' · ' + u.kampung : '') + ' · Kecamatan ' + u.kecamatan),
+    kotakFoto(ke, u, 2), buat('p', 'bantuan', 'Foto diperkecil otomatis, paling besar 1 MB.'), nama, jenis, alamat], [simpan], function () {
+    const isian = { nama: nama.nilai(), jenis: jenis.nilai()[0], alamat: alamat.nilai() };
+    if (!isian.nama) return salahIsi('Tulis nama masjidnya dulu.');
+    if (!isian.jenis) return salahIsi('Pilih jenisnya dulu.');
+    aksi(simpan, function () {
+      return kirimLalu('simpanMasjid', [u.id, isian]).then(function (d) {
+        terima(d);
+        gambar(posisi);
+        pesan('Data masjid tersimpan.');
+      });
+    });
+  });
+}
+/** Daftar untuk supervisor dan admin kabupaten, dikelompokkan per kampung. */
+function kecMasjid(ke) {
+  const semua = kec.data.unit.slice();
+  const cari = isianTeks('Cari masjid atau kampung', ke.cari, 40), isi = buat('div'), ringkas = buat('p', 'bantuan');
+  const kc = kab() && isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan);
+  const lagi = tombol('Tampilkan semua', '', function () { ke.semua = true; history.replaceState(ke, ''); isiDaftar(); });
+  const kelompokNama = function (u) { return (u.kampung || 'Kampung belum diisi') + (kab() ? ', ' + u.kecamatan : ''); };
+  const isiDaftar = function () {
+    const q = polos(cari.nilai());
+    const cocok = semua.filter(function (u) {
+      return (!kc || !kc.nilai() || u.kecamatan === kc.nilai()) && polos((u.masjid || {}).nama + ' ' + u.kampung + ' ' + u.nama).indexOf(q) >= 0;
+    });
+    // Yang sudah diisi tampil lebih dulu, lalu urut kampung.
+    cocok.sort(function (a, b) {
+      return !(a.masjid || {}).nama - !(b.masjid || {}).nama || urut(kelompokNama(a), kelompokNama(b)) || urutNama(a, b);
+    });
+    const terisi = cocok.filter(function (u) { return (u.masjid || {}).nama; }).length;
+    ringkas.textContent = terisi + ' dari ' + cocok.length + ' sudah diisi';
+    const tampilnya = ke.semua ? cocok : cocok.slice(0, MAKS_BARIS);
+    let judul = '', ul;
+    isi.replaceChildren();
+    tampilnya.forEach(function (u) {
+      if (kelompokNama(u) !== judul) {
+        judul = kelompokNama(u);
+        ul = buat('ul');
+        isi.append(buat('p', 'subjudul', judul), ul);
+      }
+      ul.append(barisMasjid(u, ketMasjid(u), function () { pergi({ layar: 'masjid', unit: u.id, dari: Object.assign({}, ke, { y: window.scrollY }) }); }));
+    });
+    if (!cocok.length) isi.append(buat('p', 'bantuan', 'Tidak ada yang cocok.'));
+    lagi.hidden = tampilnya.length === cocok.length;
+    lagi.textContent = 'Tampilkan semua (' + cocok.length + ')';
+  };
+  const berubah = function () {
+    Object.assign(ke, { cari: cari.nilai(), kecamatan: kc ? kc.nilai() : '', y: 0, semua: false });
+    history.replaceState(ke, '');
+    isiDaftar();
+  };
+  cari.addEventListener('input', berubah);
+  if (kc) kc.pilih.addEventListener('change', berubah);
+  isiDaftar();
+  pasang([buat('h2', '', 'Data masjid'), gabung(buat('div', 'penyaring'), [cari, kc]), ringkas, isi, lagi], []);
 }
 
 // ---------- Melaporkan kesalahan lain ----------
@@ -1317,6 +1405,7 @@ function kecAwal() {
   const pria = d.unit.reduce(function (a, u) { return a + aktif(u).filter(function (x) { return x.jk === 'PA'; }).length; }, 0);
   pasang([ket && gabung(buat('ul'), [baris('centang', 'Perlu diperiksa', ket, function () { pergi({ layar: 'k-periksa' }); }, 'kurang')]),
     L && !kab() && gabung(buat('ul'), [baris('laporan', 'Laporan ' + L.judul, (d.unit.length - d.unit.filter(belumLapor).length) + ' dari ' + d.unit.length + ' sudah mengirim', keDaftar('laporan'))]),
+    adaMasjid() && gabung(buat('ul'), [baris('kubah', 'Data masjid', d.unit.filter(function (u) { return (u.masjid || {}).nama; }).length + ' dari ' + d.unit.length + ' sudah diisi', function () { pergi({ layar: 'k-masjid' }); })]),
     buat('p', 'subjudul', 'Pendataan'),
     gabung(buat('ul', 'angka'), Object.keys(STATUS).reverse().map(function (k) { return baris('', String(n[k]), STATUS[k], keDaftar(k)); }))].concat(kab() ? berandaKab() : [], keluar), []);
   const s = sampul(wilayahAdmin(d.kecamatan), "Assalamu'alaikum" + (d.supervisor ? ', ' + d.supervisor : ''), d.unit.length + ' tempat mengaji · ' + orang.toLocaleString('id-ID') + ' ustadz/ah' +
@@ -1424,6 +1513,7 @@ function kecUnit() {
     isi.push(tombol('Kirim link pengisian', '', function () { pergi({ layar: 'k-link', unit: u.id }); }),
       tombol(a ? 'Ganti nomor atau reset PIN' : 'Isi nomor operator', '', function () { pergi({ layar: 'k-nomor', unit: u.id }); }));
   }
+  if (u.masjid) isi.push(gabung(buat('ul'), [barisMasjid(u, 'Data masjid' + (u.masjid.nama && !u.masjid.foto ? ' · belum ada foto' : ''), function () { pergi({ layar: 'masjid', unit: u.id }); })]));
   if (kab()) isi.push.apply(isi, aturUnitKab(u));
   const riwayat = kec.data.riwayat.filter(function (r) { return r.idTpa === u.id; });
   if (riwayat.length) isi.push(gabung(buat('details'), [buat('summary', '', 'Riwayat ustadz/ah (' + riwayat.length + ')'), daftarRiwayat(riwayat)]));
@@ -1601,7 +1691,7 @@ function ubahKab(tbl, fungsi, isi, ke, teks) {
 function berandaKab() {
   const d = kec.data, terisi = d.admin.filter(function (a) { return a.hp; }).length;
   const buka = function (layar) { return function () { pergi({ layar: layar }); }; };
-  return [buat('p', 'subjudul', 'Pengaturan'), gabung(buat('ul'), [
+  return [buat('p', 'subjudul', 'Pengaturan'), gabung(buat('ul', 'petak'), [
     baris('banyak', 'Supervisor kecamatan', terisi + ' dari ' + d.admin.length + ' sudah punya nomor', buka('k-admin')),
     baris('orang', 'Pejabat penanda tangan', 'Nama yang tercetak di laporan', buka('k-pejabat')),
     baris('rumah', 'Tambah tempat mengaji', 'Untuk yang belum tercatat', buka('k-tambah')),
@@ -1951,6 +2041,21 @@ function segarkanKec() {
   kirim().then(function () { cap = perubahan; return panggil('dataKecamatan', [token], true); })
     .then(function (d) { terimaKec(d, cap); }).catch(aksesHilang).then(function () { k.memuat = false; });
 }
+
+// ---------- Pasang di layar utama HP ----------
+let tawaranPasang = null;
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault();
+  tawaranPasang = e;
+  el('m-pasang').hidden = false;
+});
+window.addEventListener('appinstalled', function () { el('m-pasang').hidden = true; });
+el('m-pasang').addEventListener('click', function () {
+  if (!tawaranPasang) return;
+  tawaranPasang.prompt();
+  tawaranPasang = null;
+  el('m-pasang').hidden = true;
+});
 
 // ---------- Mulai ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
