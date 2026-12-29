@@ -211,7 +211,7 @@ function kirimLatar() {
     if (!aksesHilang(g)) pesan('Jawaban belum tersimpan. ' + g.pesan + (ditolak(g) ? ' Mohon diisi lagi.' : ''), true, !ditolak(g));
   });
 }
-const LANGSUNG = /^(hapusPeriksa|benarkanPendaftar|gantiNomorUnit|linkUnit|putuskanUsulan|putuskanKoreksi|gantiAdmin|tambahAdminKabupaten|ambilFoto|simpanFoto|hapusFoto|ambilFotoMasjid|simpanFotoMasjid|hapusFotoMasjid|simpanMasjid)$/;
+const LANGSUNG = /^(hapusPeriksa|benarkanPendaftar|gantiNomorUnit|linkUnit|putuskanUsulan|putuskanKoreksi|gantiAdmin|tambahAdminKabupaten|ambilFoto|simpanFoto|hapusFoto|ambilFotoMasjid|simpanFotoMasjid|hapusFotoMasjid|simpanMasjid|kosongkanMasjid)$/;
 /** Untuk aksi yang mengembalikan data baru: kirim dulu jawaban yang tertunda supaya tidak tertimpa. */
 function kirimLalu(fungsi, isi, sekaliSaja) {
   perubahan++;
@@ -1693,6 +1693,19 @@ function gambarMasjid(ke) {
       kirimkan(tidak, { status: 'TIDAK' }, 'Tersimpan: kampung ini tidak punya masjid.');
     }, true);
   });
+  const buang = kab() && m.status && berikon(tombol('Hapus data masjid', 'bahaya', function () {
+    yakin('Hapus data masjid Kampung ' + w.nama + '? ' + (m.status === 'TIDAK' ? 'Catatan "tidak punya masjid"' : 'Nama, jenis, alamat, dan foto masjid') +
+      ' akan dikosongkan. Kampungnya tetap ada dan bisa diisi lagi.', 'Ya, hapus data', function () {
+      aksi(buang, function () {
+        return kirimLalu('kosongkanMasjid', [kode]).then(function (r) {
+          pasangMasjid(r);
+          delete pratinjau['masjid-' + kode];
+          gambar(posisi);
+          pesan('Data masjid sudah dihapus. Kampung ' + w.nama + ' bisa diisi lagi.');
+        });
+      });
+    }, true);
+  }), 'hapus');
   const foto = kotakUnggah(ke, {
     kunci: 'masjid-' + kode, terisi: m.foto, apa: 'foto masjid', alt: 'Foto masjid', kosong: 'Foto masjid',
     kirim: function (b) { return kirimLalu('simpanFotoMasjid', [kode, b]).then(pasangMasjid); },
@@ -1701,7 +1714,7 @@ function gambarMasjid(ke) {
   });
   pasang([buat('h2', '', 'Data masjid'), buat('p', 'bantuan', 'Kampung ' + w.nama + ' · Kecamatan ' + w.kecamatan),
     m.status === 'TIDAK' && buat('p', 'lama', 'Tercatat: kampung ini tidak punya masjid. Bila keliru, isi data di bawah.'),
-    foto, buat('p', 'bantuan', 'Foto diperkecil otomatis, paling besar 1 MB.'), nama, jenis, alamat, tidak], [simpan], function () {
+    foto, buat('p', 'bantuan', 'Foto diperkecil otomatis, paling besar 1 MB.'), nama, jenis, alamat, tidak, buang], [simpan], function () {
     const isian = { nama: nama.nilai(), jenis: jenis.nilai()[0], alamat: alamat.nilai() };
     if (!isian.nama) return salahIsi('Tulis nama masjidnya dulu.');
     if (!isian.jenis) return salahIsi('Pilih jenisnya dulu.');
