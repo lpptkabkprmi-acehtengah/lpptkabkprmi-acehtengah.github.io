@@ -1,6 +1,6 @@
 // Menyimpan tampilan di HP supaya cepat terbuka saat sinyal lemah. Data TPA tidak disimpan di sini.
 // VERSI diisi otomatis oleh alat/versi-web.mjs. Jangan diubah sendiri.
-const VERSI = 'aaeed3857788';
+const VERSI = '0712a99e4a33';
 const BERKAS = ['./', 'gaya.css', 'konfigurasi.js', 'wilayah.js', 'ikon.js', 'aplikasi.js', 'huruf.woff2', 'huruf-arab.woff2', 'manifest.webmanifest', 'gambar/ikon-192.png', 'gambar/logo-bkprmi.webp', 'gambar/logo-lpptka.webp'];
 
 self.addEventListener('install', function (e) {

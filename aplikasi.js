@@ -276,18 +276,23 @@ function berikon(b, nama) { if (b) b.prepend(gambarSvg(nama)); return b; }
  */
 function yakin(teks, ya, lanjut, bahaya) {
   if (!teks) return lanjut();
-  const d = buat('dialog', 'modal modal-bottom sm:modal-middle yakin'), p = teks.indexOf('? ');
-  const judul = buat('h2', '', p < 0 ? teks : teks.slice(0, p + 1));
-  judul.id = 'judul-yakin';
-  d.setAttribute('aria-labelledby', judul.id);
-  gabung(d, [gabung(buat('div', 'modal-box'), [tanda(bahaya ? 'awas' : 'centang'), judul, p > 0 && buat('p', '', teks.slice(p + 2)),
-    gabung(buat('div', 'tombolnya'), [tombol(ya, 'utama', function () { d.close(); lanjut(); }), tombol('Tidak jadi', 'ringan', function () { d.close(); })])])]);
+  const p = teks.indexOf('? ');
+  const d = jendela('yakin', bahaya ? 'awas' : 'centang', p < 0 ? teks : teks.slice(0, p + 1), [p > 0 && buat('p', '', teks.slice(p + 2))],
+    [tombol(ya, 'utama', function () { d.close(); lanjut(); }), tombol('Tidak jadi', 'ringan', function () { d.close(); })]);
   d.querySelector('.utama').classList.add('ya');
   if (bahaya) d.querySelector('.ya').classList.replace('btn-primary', 'btn-error');
+}
+/** Jendela kecil di atas layar. Mengembalikan elemen dialog yang sudah terbuka. */
+function jendela(kelas, namaIkon, judul, isi, tombolnya) {
+  const d = buat('dialog', 'modal modal-bottom sm:modal-middle jendela ' + kelas), h = buat('h2', '', judul);
+  h.id = 'judul-jendela';
+  d.setAttribute('aria-labelledby', h.id);
+  gabung(d, [gabung(buat('div', 'modal-box'), [tanda(namaIkon), h].concat(isi, gabung(buat('div', 'tombolnya'), tombolnya)))]);
   d.addEventListener('close', function () { d.remove(); });
   d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
   document.body.append(d);
   d.showModal();
+  return d;
 }
 function kartu(nilai, ket) {
   return gabung(buat('div', 'kartu'), [buat('p', 'nilai', nilai), ket && buat('p', 'bantuan', ket)]);
@@ -838,7 +843,7 @@ function gambarLangkah(ke) {
   if (L.k === 'ustadz') return gambarUstadz(ke);
   if (L.k === 'foto') return gambarFoto(ke);
   if (L.k === 'santri' && !tingkat(u.jenis).length) return mintaTingkat(ke, L);
-  if (!tampilNilai(L.k, u) || ke.ubah) return gambarForm(ke, L, u);
+  if (!tampilNilai(L.k, u) || ke.ubah || (L.k === 'santri' && santriKurang(u))) return gambarForm(ke, L, u);
   if (L.k === 'kampung' && u.kodeKampung !== 'LAIN') {
     const cocok = cariKampung(u);
     if (!cocok.persis) return gambarForm(ke, L, u);
@@ -923,7 +928,7 @@ function gambarForm(ke, L, u) {
       return o;
     };
   }
-  const kosong = L.k === 'kampung' ? !u.kodeKampung : !tampilNilai(L.k, u);
+  const kosong = L.k === 'kampung' ? !u.kodeKampung : !tampilNilai(L.k, u) || (L.k === 'santri' && santriKurang(u));
   pasang(isi, [tombol(ke.ubah ? 'Simpan' : 'Lanjut', 'utama'),
     !ke.ubah && kosong && tombol('Saya tidak tahu, lewati', 'ringan', function () { lanjut(ke); })], function () {
     const baru = baca();
@@ -945,7 +950,42 @@ function kartuSantri(u) {
   ada.forEach(function (j) { k.append(buat('p', 'bantuan', j + ': ' + u.santri[j][0] + ' laki-laki, ' + u.santri[j][1] + ' perempuan')); });
   return k;
 }
+// ---------- Jumlah santri harus sesuai dengan jumlah ustadz/ah ----------
+/** Satu ustadz/ah untuk 10 santri. Kekurangan paling banyak 4. Sama dengan minimalSantri_ di server. */
+function minimalSantri(jumlahUstadz) { return jumlahUstadz ? jumlahUstadz * 10 - 4 : 0; }
+function jumlahSantri(santri) { return Object.keys(santri || {}).reduce(function (a, j) { return a + santri[j][0] + santri[j][1]; }, 0); }
+/** Benar bila jumlahnya sudah diisi, tetapi belum memenuhi. */
+function santriKurang(u) { return !!tampilNilai('santri', u) && jumlahSantri(u.santri) < minimalSantri(aktif(u).length); }
+/** Kartu penghitung yang berubah selama angka diketik. */
+function pengukurSantri(orang) {
+  const k = buat('div', 'pengukur'), angka = buat('b'), status = buat('span', 'badge badge-soft'), garis = buat('i'), ket = buat('p', 'bantuan');
+  const jalur = gabung(buat('div', 'jalur'), [garis]), butuh = orang * 10, batas = minimalSantri(orang);
+  gabung(k, [gabung(buat('div', 'atas'), [gabung(buat('p'), [angka, ' dari ' + butuh + ' santri']), status]), jalur, ket]);
+  k.setAttribute('role', 'status');
+  k.hitung = function (n, terisi) {
+    const keadaan = n >= butuh ? 'cukup' : n >= batas ? 'boleh' : terisi ? 'kurang' : 'kosong';
+    k.className = 'pengukur ' + keadaan;
+    angka.textContent = n;
+    garis.style.width = Math.min(100, n / butuh * 100) + '%';
+    status.className = 'badge badge-soft ' + { cukup: 'badge-success', boleh: 'badge-success', kurang: 'badge-error', kosong: '' }[keadaan];
+    status.textContent = { cukup: 'Memenuhi', boleh: 'Bisa disimpan', kurang: 'Tidak memenuhi', kosong: 'Belum diisi' }[keadaan];
+    ket.textContent = keadaan === 'kurang' ? 'Santri tidak memenuhi. Kurang ' + (batas - n) + ' lagi supaya bisa disimpan.'
+      : orang + ' ustadz/ah untuk ' + butuh + ' santri. Paling sedikit ' + batas + ' santri.';
+  };
+  return k;
+}
+/** Pemberitahuan saat jumlahnya belum memenuhi. */
+function beriTahuKurang(n, orang) {
+  const angka = function (nilai, teks, kelas) { return gabung(buat('div', kelas), [buat('b', '', nilai), buat('small', '', teks)]); };
+  const d = jendela('kurang-santri', 'awas', 'Jumlah santri tidak memenuhi', [
+    gabung(buat('div', 'tiga'), [angka(orang, 'Ustadz/ah'), angka(minimalSantri(orang), 'Minimal santri'), angka(n, 'Yang diisi', 'salah')]),
+    buat('p', '', 'Satu ustadz/ah untuk 10 santri. Data belum disimpan. Mohon periksa jumlah santri atau daftar ustadz/ahnya.')],
+  [tombol('Perbaiki jumlah santri', 'utama', function () { d.close(); }),
+    tombol('Periksa daftar ustadz/ah', '', function () { d.close(); pergi({ layar: 'langkah', unit: idUnit, i: KE_USTADZ, ubah: true, semua: true }); })]);
+}
 function formSantri(isi, u) {
+  const orang = aktif(u).length, ukur = orang ? pengukurSantri(orang) : null;
+  if (ukur) isi.push(ukur);
   const baris = tingkat(u.jenis).map(function (j) {
     const lama = (u.santri || {})[j] || ['', ''];
     const kolom = ['Laki-laki', 'Perempuan'].map(function (teks, i) {
@@ -959,12 +999,26 @@ function formSantri(isi, u) {
       gabung(buat('div', 'dua'), kolom)]));
     return [j, kolom];
   });
+  if (ukur) {
+    const hitung = function () {
+      const n = [].concat.apply([], baris.map(function (b) { return b[1].map(function (l) { return l.nilai(); }); }));
+      ukur.hitung(n.reduce(function (a, x) { return a + (/^\d+$/.test(x) ? +x : 0); }, 0), n.every(Boolean));
+    };
+    baris.forEach(function (b) { b[1].forEach(function (l) { l.addEventListener('input', hitung); }); });
+    hitung();
+  }
   return function () {
     const santri = {};
     for (const b of baris) {
       const n = b[1].map(function (l) { return l.nilai(); });
       if (n.some(function (x) { return !/^\d{1,3}$/.test(x); })) return salahIsi('Mohon isi jumlah santri ' + b[0] + ' dengan angka. Tulis 0 bila tidak ada.');
       santri[b[0]] = n.map(Number);
+    }
+    const n = jumlahSantri(santri);
+    if (n < minimalSantri(orang)) {
+      pesan('');
+      beriTahuKurang(n, orang);
+      return null;
     }
     return { santri: santri };
   };
@@ -1433,6 +1487,7 @@ function gambarLapor(ke) {
 /** Isi satu bagian untuk ditampilkan, atau kosong bila belum diperiksa. */
 function nilaiBagian(u, L) {
   if (L.k === 'kampung' && !u.kodeKampung) return '';
+  if (L.k === 'santri' && santriKurang(u)) return '';
   if (L.k === 'foto') {
     const n = (u.foto || []).filter(Boolean).length;
     return n ? n + ' foto terkirim' : 'Belum ada, boleh menyusul';
@@ -1449,15 +1504,15 @@ function gambarRingkas(ke) {
   const lengkap = u.dikonfirmasi && !kurang.length;
   const ul = buat('ul');
   LANGKAH.forEach(function (L, i) {
-    const v = nilai(L);
+    const v = nilai(L), tidakCukup = L.k === 'santri' && santriKurang(u);
     ul.append(gabung(buat('li'), [
-      gabung(buat('div'), [buat('p', 'ket', L.label), v ? buat('p', '', v) : buat('p', 'kurang', 'Belum diperiksa')]),
-      tombol(v ? 'Ubah' : 'Isi', v ? '' : 'utama', function () { pergi({ layar: 'langkah', unit: u.id, i: i, ubah: true }); }, L.label)]));
+      gabung(buat('div'), [buat('p', 'ket', L.label), v ? buat('p', '', v) : buat('p', 'kurang', tidakCukup ? 'Tidak memenuhi: ' + jumlahSantri(u.santri) + ' santri, minimal ' + minimalSantri(aktif(u).length) : 'Belum diperiksa')]),
+      tombol(v ? 'Ubah' : tidakCukup ? 'Perbaiki' : 'Isi', v ? '' : 'utama', function () { pergi({ layar: 'langkah', unit: u.id, i: i, ubah: true }); }, L.label)]));
   });
   const lapor = tombol('Laporkan kesalahan lain', 'ringan', function () { pergi({ layar: 'lapor', unit: u.id, dari: { layar: 'ringkas', unit: u.id } }); });
   const isi = [], bawah = [];
   if (lengkap) isi.push(buat('p', 'bantuan', 'Tekan Ubah hanya bila ada perubahan.'));
-  else isi.push(buat('h2', '', kurang.length ? 'Masih ada ' + kurang.length + ' yang belum diperiksa' : 'Apakah semua sudah benar?'));
+  else isi.push(buat('h2', '', kurang.length ? 'Masih ada ' + kurang.length + ' yang perlu dilengkapi' : 'Apakah semua sudah benar?'));
   isi.push(ul);
   if (kurang.length) isi.push(buat('p', 'bantuan', 'Belum tahu jawabannya? Tidak apa-apa. Yang sudah diisi tersimpan. Boleh dilanjutkan kapan saja.'));
   isi.push(lapor);
