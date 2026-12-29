@@ -1983,6 +1983,20 @@ function perluDiperiksa() {
   };
 }
 
+/** Tombol hapus di daftar Tempat, hanya untuk admin kabupaten. Datanya tidak dibuang, hanya dinonaktifkan supaya bisa dikembalikan. */
+function hapusTempat(li, u) {
+  const cabang = kec.data.unit.filter(function (x) { return x.cabang && x.induk === u.id; }).length;
+  const b = gabung(tombol('', 'menu buang', function () {
+    yakin('Hapus ' + namaUnit(u) + (cabang ? ' dan ' + cabang + ' cabangnya' : '') + '? ' + [u.kampung, 'Kecamatan ' + u.kecamatan].filter(Boolean).join(', ') +
+      '. Tempat ini hilang dari semua daftar, ustadz/ah di sini tidak dihitung lagi, dan HP operatornya keluar. Bila keliru, kembalikan lewat Beranda, menu Nonaktif.', 'Ya, hapus', function () {
+      ubahKab(b, 'ubahUnit', [u.id, { aktif: false }], null, namaUnit(u) + ' sudah dihapus. Bisa dikembalikan lewat Beranda, menu Nonaktif.');
+    }, true);
+  }), [gambarSvg('hapus')]);
+  b.setAttribute('aria-label', 'Hapus ' + namaUnit(u));
+  b.title = 'Hapus';
+  li.classList.add('ada-hapus');
+  return gabung(li, [b]);
+}
 const MAKS_BARIS = 60;
 function kecDaftar(ke) {
   const semua = kec.data.unit.slice().sort(urutNama).map(function (u) {
@@ -2022,8 +2036,9 @@ function kecDaftar(ke) {
     const tampilnya = ke.semua ? cocok : cocok.slice(0, MAKS_BARIS);
     ul.replaceChildren.apply(ul, tampilnya.map(function (c) {
       const x = c[0], u = x.u;
-      return baris(huruf(u.nama), namaUnit(u), c[1] ? c[1] : [kc && !kc.nilai() ? u.kecamatan : u.kampung, STATUS[x.status]].filter(Boolean).join(' · '),
+      const b = baris(huruf(u.nama), namaUnit(u), c[1] ? c[1] : [kc && !kc.nilai() ? u.kecamatan : u.kampung, STATUS[x.status]].filter(Boolean).join(' · '),
         function () { bukaUnit(u.id); }, c[1] ? '' : x.status);
+      return kab() ? hapusTempat(b, u) : b;
     }));
     ul.hidden = !cocok.length;
     kosong.hidden = !!cocok.length;
