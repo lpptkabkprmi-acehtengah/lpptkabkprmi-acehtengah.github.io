@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index, follow">
   <meta name="theme-color" content="#fcead4">
@@ -69,13 +69,13 @@
       <p class="lembaga muncul m4">LPPTKA BKPRMI Kabupaten Aceh Tengah</p>
     </div>
     <div class="peran muncul m5">
-      <h2>Anda masuk sebagai apa?</h2>
+      <h2>Ustadz/ah masuk sebagai apa?</h2>
       <div class="daftar-peran">
         <button type="button" data-peran="operator" class="muncul m6"><span class="tanda " data-ikon="kubah"></span><span><b>Operator Unit TPA</b><small>Mengisi data dan laporan</small></span><i class="panah" data-ikon="kanan"></i></button>
         <button type="button" data-peran="kecamatan" class="muncul m7"><span class="tanda kuning" data-ikon="peta"></span><span><b>Supervisor kecamatan</b><small>Memantau satu kecamatan</small></span><i class="panah" data-ikon="kanan"></i></button>
         <button type="button" data-peran="kabupaten" class="muncul m8"><span class="tanda biru" data-ikon="gedung"></span><span><b>Admin kabupaten</b><small>Mengelola semua kecamatan</small></span><i class="panah" data-ikon="kanan"></i></button>
       </div>
-      <button type="button" id="m-pasang" class="btn btn-outline" hidden>Pasang aplikasi di HP ini</button>
+      <div class="bantu-peran"><a href="panduan.html"><i data-ikon="buku"></i>Panduan</a><button type="button" id="m-pasang"><i data-ikon="pasang"></i>Pasang di HP</button></div>
     </div>
   </main>
   <main id="layar-masuk" hidden>
