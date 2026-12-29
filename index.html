@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="gaya.css">
 </head>
 <body>
-<div class="aplikasi">
+<div class="aplikasi" id="aplikasi">
   <div id="layar-memuat">
     <div class="logo-besar"><img src="gambar/logo-bkprmi.webp" width="220" height="222" alt="Logo BKPRMI"><img src="gambar/logo-lpptka.webp" width="150" height="227" alt="Logo LPPTKA"></div>
     <p class="merek">Data TPA<br>Aceh Tengah</p>
@@ -26,11 +26,14 @@
     <span class="garis-muat" aria-hidden="true"></span>
   </div>
 
-  <div id="kop" hidden>
+  <header id="atas" hidden>
+  <div id="kop">
     <img src="gambar/logo-bkprmi.webp" width="220" height="222" alt="Logo BKPRMI">
     <p><strong>LPPTKA BKPRMI</strong>Kabupaten Aceh Tengah</p>
     <img src="gambar/logo-lpptka.webp" width="150" height="227" alt="Logo LPPTKA">
   </div>
+  <nav id="nav" aria-label="Menu utama" hidden></nav>
+  </header>
 
   <header id="bar" hidden>
     <button type="button" id="bar-kembali" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Kembali</button>
