@@ -674,7 +674,8 @@ function pemilih(select, judul) {
 function bukaDaftar(select, judul) {
   const d = buat('dialog', 'daftar-pilih'), tutup = tombol('Tutup', 'ringan', function () { d.close(); });
   const cari = isianCari('Cari', ''), ul = buat('ul'), kosong = buat('p', 'bantuan', 'Tidak ada yang cocok.');
-  const semua = Array.from(select.options).filter(function (o) { return o.value; });
+  // Pilihan kosong seperti "Semua …" ikut ditampilkan supaya bisa dikembalikan; "Pilih …" hanya petunjuk.
+  const semua = Array.from(select.options).filter(function (o) { return o.value || !/^Pilih/.test(o.text); });
   cari.querySelector('input').type = 'search';
   cari.querySelector('input').setAttribute('aria-label', 'Cari ' + judul);
   cari.firstChild.textContent = '';
@@ -697,7 +698,7 @@ function bukaDaftar(select, judul) {
   };
   cari.addEventListener('input', isi);
   isi();
-  gabung(d, [gabung(buat('div', 'kepala-pilih'), [gabung(buat('div'), [buat('h2', '', judul), tutup]), semua.length > 7 && cari]), ul, kosong]);
+  gabung(d, [gabung(buat('div', 'kepala-pilih'), [gabung(buat('div'), [buat('h2', '', judul), tutup]), semua.length > 8 && cari]), ul, kosong]);
   d.addEventListener('close', function () { d.remove(); });
   d.addEventListener('click', function (ev) { if (ev.target === d) d.close(); });
   document.body.append(d);
@@ -874,13 +875,13 @@ function isiSalat() {
 setInterval(function () { if (!document.hidden) isiSalat(); }, 1000);
 function jadwalSalat() {
   const kiniMs = Date.now(), berikut = salatBerikut(kiniMs)[0];
-  const d = jendela('jadwal', 'jam', 'Waktu salat hari ini', [buat('p', '', 'Takengon dan sekitarnya'), gabung(buat('ul'), waktuSalat(hariAceh(kiniMs)).map(function (x) {
+  const d = jendela('jadwal', 'jam', 'Waktu shalat hari ini', [buat('p', '', 'Takengon dan sekitarnya'), gabung(buat('ul'), waktuSalat(hariAceh(kiniMs)).map(function (x) {
     return gabung(buat('li', x[0] === berikut ? 'berikut' : ''), [buat('span', '', x[0]), buat('b', '', jamAceh(x[1]))]);
   })), buat('p', 'bantuan', 'Hasil perhitungan, bisa berbeda beberapa menit. Ikuti azan atau jadwal resmi setempat.')], [tombol('Tutup', 'utama', function () { d.close(); })]);
 }
 /** chip: tulisan kecil di samping kartu salat, misalnya kelengkapan data. */
 function kepalaBeranda(angka, ket) {
-  const salat = gabung(tombol('', 'salat', jadwalSalat), [buat('span', '', 'Salat berikutnya'), buat('b'), buat('strong'), buat('small')]);
+  const salat = gabung(tombol('', 'salat', jadwalSalat), [buat('span', '', 'Shalat berikutnya'), buat('b'), buat('strong'), buat('small')]);
   const lokasi = gabung(tombol('', 'lokasi', jadwalSalat), [gambarSvg('peta'), buat('span', '', 'Takengon, Aceh Tengah'), gambarSvg('kanan')]);
   return gabung(buat('section', 'hero' + gerak()), [gambarSeni('masjid', 'masjid'), salat,
     gabung(buat('div', 'chip'), [gambarSvg('centang'), gabung(buat('p'), [buat('b', '', angka), document.createTextNode(ket)])]), lokasi]);
@@ -1983,17 +1984,18 @@ function perluDiperiksa() {
   };
 }
 
-/** Tombol hapus di daftar Tempat, hanya untuk admin kabupaten. Datanya tidak dibuang, hanya dinonaktifkan supaya bisa dikembalikan. */
-function hapusTempat(li, u) {
-  const cabang = kec.data.unit.filter(function (x) { return x.cabang && x.induk === u.id; }).length;
+/** Tombol di daftar Tempat, hanya untuk admin kabupaten: mengosongkan isian. Unitnya tetap ada di daftar. */
+function hapusIsian(li, u) {
   const b = gabung(tombol('', 'menu buang', function () {
-    yakin('Hapus ' + namaUnit(u) + (cabang ? ' dan ' + cabang + ' cabangnya' : '') + '? ' + [u.kampung, 'Kecamatan ' + u.kecamatan].filter(Boolean).join(', ') +
-      '. Tempat ini hilang dari semua daftar, ustadz/ah di sini tidak dihitung lagi, dan HP operatornya keluar. Bila keliru, kembalikan lewat Beranda, menu Nonaktif.', 'Ya, hapus', function () {
-      ubahKab(b, 'ubahUnit', [u.id, { aktif: false }], null, namaUnit(u) + ' sudah dihapus. Bisa dikembalikan lewat Beranda, menu Nonaktif.');
+    yakin('Hapus isian data ' + namaUnit(u) + '? ' + [u.kampung, 'Kecamatan ' + u.kecamatan].filter(Boolean).join(', ') +
+      '. Profil, jumlah santri, foto, dan laporan triwulan yang sedang dibuka akan dikosongkan. Unit, nama ustadz/ah, dan nomor operatornya tetap ada.', 'Ya, hapus isian', function () {
+      ubahKab(b, 'kosongkanUnit', [u.id], null, 'Isian ' + namaUnit(u) + ' sudah dihapus. Unitnya tetap ada dan bisa diisi lagi.', function () {
+        [0, 1].forEach(function (i) { delete pratinjau[u.id + '-' + i]; });
+      });
     }, true);
   }), [gambarSvg('hapus')]);
-  b.setAttribute('aria-label', 'Hapus ' + namaUnit(u));
-  b.title = 'Hapus';
+  b.setAttribute('aria-label', 'Hapus isian ' + namaUnit(u));
+  b.title = 'Hapus isian';
   li.classList.add('ada-hapus');
   return gabung(li, [b]);
 }
@@ -2038,7 +2040,7 @@ function kecDaftar(ke) {
       const x = c[0], u = x.u;
       const b = baris(huruf(u.nama), namaUnit(u), c[1] ? c[1] : [kc && !kc.nilai() ? u.kecamatan : u.kampung, STATUS[x.status]].filter(Boolean).join(' · '),
         function () { bukaUnit(u.id); }, c[1] ? '' : x.status);
-      return kab() ? hapusTempat(b, u) : b;
+      return kab() && (x.status !== 'kosong' || (u.foto || []).some(Boolean)) ? hapusIsian(b, u) : b;
     }));
     ul.hidden = !cocok.length;
     kosong.hidden = !!cocok.length;
@@ -2333,11 +2335,12 @@ function isianPilih(label, kosong, pilihan, nilai) {
   return l;
 }
 /** Perubahan dari admin kabupaten. Server mengembalikan data terbaru seluruhnya. Tidak diulang otomatis. */
-function ubahKab(tbl, fungsi, isi, ke, teks) {
+function ubahKab(tbl, fungsi, isi, ke, teks, sesudah) {
   aksi(tbl, function () {
     return kirimLalu(fungsi, isi, true).then(function (d) {
       kec.data = d;
       kec.segar = Date.now();
+      if (sesudah) sesudah();
       if (ke) pergi(ke, true, 'mundur'); else gambar(Object.assign({}, posisi, { y: window.scrollY }));
       pesan(teks);
     }, function (g) {
