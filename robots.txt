@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://lpptkabkprmi-acehtengah.github.io/sitemap.xml

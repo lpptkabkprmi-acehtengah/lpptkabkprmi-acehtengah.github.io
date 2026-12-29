@@ -634,7 +634,7 @@ function tanyaPin(tpa, hp) {
   pin.className = 'pin';
   pin.querySelector('input').inputMode = 'numeric';
   layarMasuk([ikon('kunci'), buat('h2', '', 'Masukkan PIN'), kartu(tpa.nama || 'Nama belum tertulis', tulisNomor(hp)), pin,
-    buat('p', 'bantuan', 'Lupa PIN? Hubungi admin kecamatan atau kabupaten.')], [ya], function () {
+    buat('p', 'bantuan', 'Lupa PIN? Hubungi supervisor kecamatan atau admin kabupaten.')], [ya], function () {
     if (!/^\d{6}$/.test(pin.nilai())) return salahIsi('PIN terdiri dari 6 angka.');
     aksi(ya, function () {
       return panggil('masukNomor', [tpa.id, hp, pin.nilai()], true).then(function (r) {
@@ -1319,7 +1319,7 @@ function kecAwal() {
     L && !kab() && gabung(buat('ul'), [baris('laporan', 'Laporan ' + L.judul, (d.unit.length - d.unit.filter(belumLapor).length) + ' dari ' + d.unit.length + ' sudah mengirim', keDaftar('laporan'))]),
     buat('p', 'subjudul', 'Pendataan'),
     gabung(buat('ul', 'angka'), Object.keys(STATUS).reverse().map(function (k) { return baris('', String(n[k]), STATUS[k], keDaftar(k)); }))].concat(kab() ? berandaKab() : [], keluar), []);
-  const s = sampul(wilayahAdmin(d.kecamatan), "Assalamu'alaikum", d.unit.length + ' tempat mengaji · ' + orang.toLocaleString('id-ID') + ' ustadz/ah' +
+  const s = sampul(wilayahAdmin(d.kecamatan), "Assalamu'alaikum" + (d.supervisor ? ', ' + d.supervisor : ''), d.unit.length + ' tempat mengaji · ' + orang.toLocaleString('id-ID') + ' ustadz/ah' +
     (kab() ? ' (' + pria + ' laki-laki, ' + (orang - pria) + ' perempuan)' : ''));
   const isi = buat('i', 'isi');
   isi.style.width = (d.unit.length ? n.selesai / d.unit.length * 100 : 0) + '%';
@@ -1525,7 +1525,7 @@ function kecPeriksa() {
     }, x.nama || '');
     return b;
   };
-  const lewat = function (x) { return kab() && x.diteruskan ? 'Diteruskan admin kecamatan' : ''; };
+  const lewat = function (x) { return kab() && x.diteruskan ? 'Diteruskan supervisor' : ''; };
   const pendaftar = function () { bagian('Pendaftar baru', 'Pastikan nomor ini memang milik operator unitnya.', cek.pendaftar, function (u) {
     const ya = tombol('Benar', 'utama', function () { benarkan(ya, u.id); }, namaUnit(u));
     return [ket(u.id, tulisNomor(kec.data.akses[u.id].hp)), ya, tombol('Buka', '', function () { bukaUnit(u.id); }, namaUnit(u))];
@@ -1602,7 +1602,7 @@ function berandaKab() {
   const d = kec.data, terisi = d.admin.filter(function (a) { return a.hp; }).length;
   const buka = function (layar) { return function () { pergi({ layar: layar }); }; };
   return [buat('p', 'subjudul', 'Pengaturan'), gabung(buat('ul'), [
-    baris('banyak', 'Admin kecamatan', terisi + ' dari ' + d.admin.length + ' sudah punya nomor', buka('k-admin')),
+    baris('banyak', 'Supervisor kecamatan', terisi + ' dari ' + d.admin.length + ' sudah punya nomor', buka('k-admin')),
     baris('orang', 'Pejabat penanda tangan', 'Nama yang tercetak di laporan', buka('k-pejabat')),
     baris('rumah', 'Tambah tempat mengaji', 'Untuk yang belum tercatat', buka('k-tambah')),
     baris('kubah', 'Tempat yang tidak aktif', d.nonaktif.length + ' tempat', buka('k-nonaktif')),
@@ -1610,7 +1610,7 @@ function berandaKab() {
   ]), buat('p', 'subjudul', 'Per kecamatan'), gabung(buat('ul'), d.admin.map(function (a) {
     const u = d.unit.filter(function (x) { return x.kecamatan === a.kecamatan; });
     const selesai = u.filter(function (x) { return statusUnit(x) === 'selesai'; }).length;
-    const li = baris('', a.kecamatan, selesai + ' dari ' + u.length + ' tempat selesai', function () { pergi({ layar: 'k-daftar', kecamatan: a.kecamatan }); }, u.length && selesai === u.length ? 'selesai' : '');
+    const li = baris('', a.kecamatan, (a.nama ? a.nama + ' · ' : '') + selesai + ' dari ' + u.length + ' tempat selesai', function () { pergi({ layar: 'k-daftar', kecamatan: a.kecamatan }); }, u.length && selesai === u.length ? 'selesai' : '');
     const garis = buat('i');
     garis.style.width = (u.length ? selesai / u.length * 100 : 0) + '%';
     li.querySelector('.teks').append(gabung(buat('span', 'mini'), [garis]));
@@ -1706,26 +1706,32 @@ function kabSetuju(ke) {
 }
 
 function kabAdmin() {
-  pasang([buat('h2', '', 'Admin kecamatan'), buat('p', 'bantuan', 'Tekan kecamatannya untuk mengisi nomor, atau bila adminnya lupa password.'),
+  pasang([buat('h2', '', 'Supervisor kecamatan'), buat('p', 'bantuan', 'Tekan namanya untuk mengisi nomor, atau bila lupa password.'),
     gabung(buat('ul'), kec.data.admin.map(function (a) {
-      return baris('', a.kecamatan, !a.hp ? 'Belum ada nomor' : tulisNomor(a.hp) + (a.sudah ? '' : ' · belum membuat password'),
+      return baris('', a.nama || a.kecamatan, (a.nama ? a.kecamatan + ' · ' : '') + (!a.hp ? 'Belum ada nomor' : tulisNomor(a.hp) + (a.sudah ? '' : ' · belum membuat password')),
         function () { pergi({ layar: 'k-isi-admin', kecamatan: a.kecamatan }); }, !a.hp ? 'kurang' : a.sudah ? 'selesai' : '');
     }))], []);
 }
 function kabIsiAdmin(ke) {
   const a = kec.data.admin.find(function (x) { return x.kecamatan === ke.kecamatan; });
   if (ke.pesan) return layarPesan(ke.pesan, a.hp);
-  const hp = isianTeks('Nomor HP admin', a.hp ? tulisNomor(a.hp) : '', 20), simpan = tombol(a.hp ? 'Simpan dan reset password' : 'Simpan nomor', 'utama');
-  hp.querySelector('input').inputMode = 'tel';
-  const cabut = a.hp && kec.data.salinan && tombol('Cabut akses admin ini', 'bahaya', function () {
-    if (confirm('Cabut akses admin Kecamatan ' + a.kecamatan + '? Nomor dan passwordnya dihapus, dan HP-nya langsung keluar.')) ubahKab(cabut, 'cabutAdmin', [a.kecamatan], { layar: 'k-admin' }, 'Akses admin sudah dicabut.');
+  // Kolom nama hanya tampil bila server sudah mengirim nama.
+  const namanya = a.nama !== undefined && isianTeks('Nama supervisor', a.nama, 80);
+  const simpanNama = namanya && tombol('Simpan nama', '', function () {
+    if (!namanya.nilai()) return salahIsi('Tulis namanya dulu.');
+    ubahKab(simpanNama, 'gantiNamaSupervisor', [a.kecamatan, namanya.nilai()], null, 'Nama tersimpan.');
   });
-  pasang([ikon('kunci'), buat('h2', '', 'Admin Kecamatan ' + a.kecamatan), hp, buat('p', 'bantuan', a.hp
-    ? 'Bila lupa password, simpan nomor yang sama. Password lama dihapus, lalu adminnya membuat password baru.'
-    : 'Password dibuat sendiri oleh adminnya saat pertama masuk.'), cabut], [simpan], function () {
+  const hp = isianTeks('Nomor HP supervisor', a.hp ? tulisNomor(a.hp) : '', 20), simpan = tombol(a.hp ? 'Simpan dan reset password' : 'Simpan nomor', 'utama');
+  hp.querySelector('input').inputMode = 'tel';
+  const cabut = a.hp && kec.data.salinan && tombol('Cabut akses supervisor ini', 'bahaya', function () {
+    if (confirm('Cabut akses supervisor Kecamatan ' + a.kecamatan + '? Nomor dan passwordnya dihapus, dan HP-nya langsung keluar.')) ubahKab(cabut, 'cabutAdmin', [a.kecamatan], { layar: 'k-admin' }, 'Akses supervisor sudah dicabut.');
+  });
+  pasang([ikon('kunci'), buat('h2', '', 'Supervisor ' + a.kecamatan), namanya, simpanNama, namanya && buat('p'), hp, buat('p', 'bantuan', a.hp
+    ? 'Bila lupa password, simpan nomor yang sama. Password lama dihapus, lalu supervisornya membuat password baru.'
+    : 'Password dibuat sendiri oleh supervisornya saat pertama masuk.'), cabut], [simpan], function () {
     const nomor = polosNomor(hp.nilai());
     if (!nomor) return salahIsi('Nomor HP belum benar. Contoh: 0812 3456 7890.');
-    if (a.hp && !confirm('Simpan? Password lama dihapus dan HP admin yang sekarang akan keluar.')) return;
+    if (a.hp && !confirm('Simpan? Password lama dihapus dan HP supervisor yang sekarang akan keluar.')) return;
     aksi(simpan, function () {
       return kirimLalu('gantiAdmin', [a.kecamatan, nomor]).then(function (r) {
         Object.assign(a, { hp: nomor, sudah: false });
@@ -1883,13 +1889,13 @@ function isianSandi(teks, isiOtomatis) {
 }
 /** Admin kecamatan cukup masuk sekali. Sesudah itu HP diingat. */
 function masukAdmin(peran) {
-  const judul = peran ? 'Masuk admin ' + peran : 'Masuk admin';
+  const judul = peran === 'kecamatan' ? 'Masuk supervisor' : peran ? 'Masuk admin ' + peran : 'Masuk admin';
   const hp = isianTeks('Nomor HP', '', 20), iHp = hp.querySelector('input'), ya = tombol('Lanjut', 'utama');
   iHp.type = 'tel';
   iHp.placeholder = '0812 3456 7890';
   iHp.autocomplete = 'username';
   layarMasuk([ikon('kunci'), buat('h2', '', judul), hp,
-    buat('p', 'bantuan', 'Gunakan nomor yang sudah didaftarkan sebagai admin.')], [ya], function () {
+    buat('p', 'bantuan', 'Gunakan nomor yang sudah didaftarkan admin kabupaten.')], [ya], function () {
     const nomor = polosNomor(hp.nilai());
     if (!nomor) return salahIsi('Nomor HP belum benar. Contoh: 0812 3456 7890.');
     aksi(ya, function () {

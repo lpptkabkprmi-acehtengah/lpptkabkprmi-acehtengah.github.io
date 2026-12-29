@@ -285,6 +285,14 @@ ul, fieldset, .kartu, .foto { box-shadow: 0 6px 18px -14px rgba(3, 40, 8, .45); 
   .gapura { padding-top: 40px; }
 }
 
+/* HP dan tablet: menu di bawah, mudah dijangkau ibu jari */
+@media (max-width: 959px) {
+  .bertab { padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom)); }
+  #nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; height: calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 3px solid var(--emas); box-shadow: 0 -8px 20px -16px rgba(3, 40, 8, .5); }
+  .penanda { top: 0; bottom: auto; border-radius: 0 0 4px 4px; }
+  .bertab .aksi { bottom: calc(var(--nav) + env(safe-area-inset-bottom)); }
+  .bertab #pesan { top: 0; }
+}
 @media (hover: hover) {
   button:not(.utama):not(:disabled):hover, .tautan:not(.utama):hover { background: var(--hijau-muda); } .utama:hover { background: var(--hijau-tua); }
 }
