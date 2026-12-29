@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#075246">
+  <meta name="theme-color" content="#0d7867">
   <meta name="description" content="Pendataan TKA, TPA, dan TQA di Kabupaten Aceh Tengah oleh LPPTKA BKPRMI: data tempat mengaji, ustadz dan ustadzah, santri, serta laporan triwulan.">
   <title>Data TPA Aceh Tengah | Pendataan TKA, TPA, TQA LPPTKA BKPRMI</title>
   <link rel="canonical" href="https://lpptkabkprmi-acehtengah.github.io/">
@@ -47,11 +47,11 @@
   </header>
 
   <header id="bar" hidden>
-    <button type="button" id="bar-kembali" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Kembali</button>
+    <button type="button" id="bar-kembali" hidden><i data-ikon="kiri"></i>Kembali</button>
     <p id="bar-judul"></p>
   </header>
   <progress id="bar-maju" aria-hidden="true" hidden></progress>
-  <div id="pesan" role="status" aria-live="polite" hidden><span></span><button type="button" id="pesan-ulang" hidden>Coba lagi</button></div>
+  <div id="pesan" role="status" aria-live="polite" hidden><i id="pesan-ikon"></i><span></span><button type="button" id="pesan-ulang" class="btn btn-outline" hidden>Coba lagi</button></div>
 
   <main id="layar-peran" hidden>
     <div class="salam">
@@ -64,16 +64,16 @@
     <div class="peran muncul m5">
       <h2>Anda masuk sebagai apa?</h2>
       <div class="daftar-peran">
-        <button type="button" data-peran="operator" class="muncul m6"><span class="tanda hijau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v3M5 21V12a7 7 0 0114 0v9M3 21h18M10 21v-4a2 2 0 014 0v4"/></svg></span><span><b>Operator Unit TPA</b><small>Mengisi data dan laporan</small></span></button>
-        <button type="button" data-peran="kecamatan" class="muncul m7"><span class="tanda emas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 10-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5"/></svg></span><span><b>Supervisor kecamatan</b><small>Memantau satu kecamatan</small></span></button>
-        <button type="button" data-peran="kabupaten" class="muncul m8"><span class="tanda biru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-2 8 2v16M2 21h20M8 9h2M14 9h2M8 13h2M14 13h2M10 21v-4h4v4"/></svg></span><span><b>Admin kabupaten</b><small>Mengelola semua kecamatan</small></span></button>
+        <button type="button" data-peran="operator" class="muncul m6"><span class="tanda " data-ikon="kubah"></span><span><b>Operator Unit TPA</b><small>Mengisi data dan laporan</small></span><i class="panah" data-ikon="kanan"></i></button>
+        <button type="button" data-peran="kecamatan" class="muncul m7"><span class="tanda kuning" data-ikon="peta"></span><span><b>Supervisor kecamatan</b><small>Memantau satu kecamatan</small></span><i class="panah" data-ikon="kanan"></i></button>
+        <button type="button" data-peran="kabupaten" class="muncul m8"><span class="tanda biru" data-ikon="gedung"></span><span><b>Admin kabupaten</b><small>Mengelola semua kecamatan</small></span><i class="panah" data-ikon="kanan"></i></button>
       </div>
-      <button type="button" id="m-pasang" class="ringan" hidden>Pasang aplikasi di HP ini</button>
+      <button type="button" id="m-pasang" class="btn btn-outline" hidden>Pasang aplikasi di HP ini</button>
     </div>
   </main>
   <main id="layar-masuk" hidden>
     <div class="gapura">
-      <button type="button" id="m-kembali"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Kembali</button>
+      <button type="button" id="m-kembali"><i data-ikon="kiri"></i>Kembali</button>
       <p class="bismillah" lang="ar" dir="rtl">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</p>
       <h1>Ahlan wa Sahlan</h1>
       <p>Pendataan TKA, TPA, dan TQA</p>
@@ -83,15 +83,16 @@
       <label>Kecamatan <select id="m-kecamatan"></select></label>
       <label>Tempat mengaji <select id="m-tpa" disabled></select></label>
       <label>Nomor HP Ustadz/ah
-        <input id="m-hp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="0812 3456 7890">
+        <input id="m-hp" class="input" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="0812 3456 7890">
       </label>
-      <div class="aksi"><button type="submit" class="utama">Masuk</button></div>
+      <div class="aksi"><button type="submit" class="btn btn-primary utama">Masuk</button></div>
     </form>
   </main>
   <main id="layar-isi" hidden></main>
 </div>
 <script src="konfigurasi.js"></script>
 <script src="wilayah.js"></script>
+<script src="ikon.js"></script>
 <script src="aplikasi.js"></script>
 </body>
 </html>
