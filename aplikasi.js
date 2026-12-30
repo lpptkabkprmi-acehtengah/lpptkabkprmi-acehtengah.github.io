@@ -99,7 +99,7 @@ function panggil(fungsi, isi, amanDiulang) {
       kirimPermintaan(fungsi, isi).then(function (r) {
         if (r.ok) return selesai(r.data);
         if (r.jenis === 'SIBUK') return ulang(r);
-        if (r.jenis === 'SESI' && (kunciLink || kec) && !sudahMasukLagi) {
+        if (r.jenis === 'SESI' && (kunciLink || (kec && !kec.lihat)) && !sudahMasukLagi) {
           sudahMasukLagi = true;
           return masukUlang().then(function (d) {
             token = isi[0] = d.token;
@@ -138,6 +138,7 @@ function aksi(tbl, kerja) {
 }
 function aksesHilang(g) {
   if (g.jenis !== 'SESI' && g.jenis !== 'LINK') return false;
+  if (kec && kec.lihat) { selesaiLihat(); return true; }
   const operator = !kec;
   keMasuk();
   // Operator tidak perlu memilih peran lagi.
@@ -158,6 +159,7 @@ let tertunda = {}, sedangDikirim = {}, mengirim = null;
 let namaOperator = null, namaDitanya = false;
 let siap = Promise.resolve(), perubahan = 0, dataSegar = null;
 function tunda(bagian, isi) {
+  if (kec && kec.lihat) return;
   perubahan++;
   const t = tertunda[idUnit] = tertunda[idUnit] || { profil: {}, periksa: {} };
   Object.assign(t[bagian], isi);
@@ -202,6 +204,7 @@ function satukan(lama, baru) {
  * Jawaban yang belum terkirim ikut disimpan, jadi tidak hilang walau aplikasi ditutup.
  */
 function ingatData() {
+  if (kec && kec.lihat) return;
   if (!kec && (!kunciLink || !unit.length)) return;
   const antre = Object.assign({}, tertunda);
   Object.keys(sedangDikirim).forEach(function (id) { antre[id] = satukan(sedangDikirim[id], tertunda[id]); });
@@ -414,6 +417,7 @@ function tampil(id) {
   const isi = id === 'layar-isi', tab = isi ? menuAktif(posisi) : '';
   el('atas').hidden = id === 'layar-memuat' || id === 'layar-peran' || (isi && !tab);
   el('nav').hidden = !tab;
+  el('lihat').hidden = !kec || !kec.lihat;
   el('bar').hidden = !isi || !!tab;
   if (!isi || tab) el('bar-maju').hidden = true;
   el('aplikasi').className = 'aplikasi' + (tab ? ' bertab' : '') + (id === 'layar-masuk' ? ' gerbang' : '') +
@@ -2184,7 +2188,7 @@ function kecAwal() {
   const cek = perluDiperiksa();
   const ket = [[cek.pendaftar.length, 'pendaftar baru'], [cek.usulan.length, 'usulan'], [cek.koreksi.length, 'laporan kesalahan'], [cek.unit.length, 'usulan unit TPA'], [cek.santri.length, 'jumlah santri']]
     .filter(function (x) { return x[0]; }).map(function (x) { return x.join(' '); }).join(', ');
-  const keluar = tombol('Keluar dari HP ini', 'ringan', function () {
+  const keluar = kec.lihat ? tombol('Selesai melihat', 'ringan', selesaiLihat) : tombol('Keluar dari HP ini', 'ringan', function () {
     yakin('Keluar dari HP ini? Untuk masuk lagi perlu nomor HP dan password.', 'Ya, keluar', function () { keluarkan(keluar); });
   });
   const L = (d.unit.find(function (u) { return u.laporan; }) || {}).laporan;
@@ -2810,7 +2814,7 @@ function kabSetuju(ke) {
 }
 
 function kabAdmin() {
-  pasang([buat('h2', '', 'Supervisor kecamatan'), buat('p', 'bantuan', 'Tekan namanya untuk mengisi nomor, atau bila lupa password.'),
+  pasang([buat('h2', '', 'Supervisor kecamatan'), buat('p', 'bantuan', 'Tekan namanya untuk mengisi nomor, melihat tampilannya, atau bila lupa password.'),
     gabung(buat('ul'), kec.data.admin.map(function (a) {
       return baris(huruf(namaSaja(a.nama) || a.kecamatan), namaSaja(a.nama) || a.kecamatan, (a.nama ? a.kecamatan + ' · ' : '') + (!a.hp ? 'Belum ada nomor' : tulisNomor(a.hp) + (a.sudah ? '' : ' · belum membuat password')),
         function () { pergi({ layar: 'k-isi-admin', kecamatan: a.kecamatan }); }, !a.hp ? 'kurang' : a.sudah ? 'selesai' : '');
@@ -2906,6 +2910,25 @@ function kabAkun() {
     });
   });
 }
+/**
+ * Admin kabupaten melihat layar persis seperti supervisor. Akun supervisornya tidak dipakai dan tidak ada yang disimpan,
+ * baik di server maupun di HP ini. Memuat ulang aplikasi selalu kembali ke akun admin kabupaten.
+ */
+function lihatSupervisor(tbl, kecamatan) {
+  aksi(tbl, function () {
+    return kirimLalu('lihatSupervisor', [kecamatan]).then(function (d) {
+      token = d.token;
+      kec = { data: d.data, lihat: true, segar: Date.now() };
+      unit = []; idUnit = ''; kegiatan = {}; kegiatanDimuat = {};
+      el('lihat').querySelector('p').textContent = 'Melihat sebagai supervisor ' + kecamatan + '. Perubahan tidak disimpan.';
+      pergi({ layar: 'k-awal' });
+    });
+  });
+}
+function selesaiLihat() {
+  panggil('keluar', [token]).catch(function () {}).then(function () { location.reload(); });
+}
+el('lihat').querySelector('button').addEventListener('click', function () { this.disabled = true; selesaiLihat(); });
 function kabIsiAdmin(ke) {
   const a = kec.data.admin.find(function (x) { return x.kecamatan === ke.kecamatan; });
   if (ke.pesan) return layarPesan(ke.pesan, a.hp);
@@ -2922,7 +2945,9 @@ function kabIsiAdmin(ke) {
       ubahKab(cabut, 'cabutAdmin', [a.kecamatan], { layar: 'k-admin' }, 'Akses supervisor sudah dicabut.');
     }, true);
   });
-  pasang([ikon('kunci'), buat('h2', '', 'Supervisor ' + a.kecamatan), namanya, simpanNama, namanya && buat('p'), hp, buat('p', 'bantuan', a.hp
+  const lihat = berikon(tombol('Lihat tampilan supervisor ini', '', function () { lihatSupervisor(lihat, a.kecamatan); }), 'mata');
+  pasang([ikon('kunci'), buat('h2', '', 'Supervisor ' + a.kecamatan), lihat,
+    buat('p', 'bantuan', 'Hanya untuk melihat. Akun supervisornya tidak terganggu.'), namanya, simpanNama, namanya && buat('p'), hp, buat('p', 'bantuan', a.hp
     ? 'Bila lupa password, simpan nomor yang sama. Password lama dihapus, lalu supervisornya membuat password baru.'
     : 'Password dibuat sendiri oleh supervisornya saat pertama masuk.'), cabut], [simpan], function () {
     const nomor = polosNomor(hp.nilai());
