@@ -68,7 +68,7 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
 function kirimPermintaan(fungsi, isi) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -399,7 +399,7 @@ function gambar(ke) {
   el('bar-kembali').hidden = !mundur(ke);
   ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, kegiatan: gambarKegiatan, 'kegiatan-lihat': gambarKegiatanLihat, 'kegiatan-isi': gambarKegiatanIsi, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
-    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju,
+    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan,
     'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-akun': kabAkun, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
   arah = '';
   tampil('layar-isi');
@@ -415,7 +415,7 @@ function tampil(id) {
   el('bar').hidden = !isi || !!tab;
   if (!isi || tab) el('bar-maju').hidden = true;
   el('aplikasi').className = 'aplikasi' + (tab ? ' bertab' : '') + (id === 'layar-masuk' ? ' gerbang' : '') +
-    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan|kegiatan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
+    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan|k-usulan|kegiatan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
   if (tab) {
     gambarNav(tab);
     isiKop(/^(beranda|k-awal)$/.test(posisi.layar));
@@ -487,11 +487,11 @@ function mundur(ke) {
   if (ke.layar === 'k-awal') return null;
   if (ke.layar === 'quran') return ke.surah ? { layar: 'quran' } : kec ? awal() : null;
   if (/^k-(nomor|link|ubah|gabung)$/.test(ke.layar)) return depan;
-  if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul)$/.test(ke.layar)) return { layar: 'k-awal' };
+  if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul|usulan)$/.test(ke.layar)) return { layar: 'k-awal' };
   if (ke.layar === 'k-akun') return { layar: 'k-isi-kab', kunci: ke.kunci };
   if (ke.layar === 'k-isi-kab') return { layar: 'k-kabupaten' };
   if (ke.layar === 'k-isi-admin') return { layar: 'k-admin' };
-  if (ke.layar === 'k-setuju') return { layar: 'k-periksa' };
+  if (ke.layar === 'k-setuju') return { layar: 'k-usulan' };
   if (ke.layar === 'k-unit') return kec.asal || { layar: 'k-daftar' };
   if (/^k-/.test(ke.layar)) return null;
   if (ke.layar === 'akun') return null;
@@ -2164,7 +2164,7 @@ function perluDiperiksa() {
   const d = kec.data, baru = function (x) { return kab() || !x.diteruskan; };
   return {
     pendaftar: d.unit.filter(function (u) { return d.akses[u.id] && d.akses[u.id].baru; }),
-    usulan: d.usulan.filter(baru), koreksi: d.koreksi.filter(baru),
+    usulan: d.usulan.filter(function (x) { return baru(x) && !x.didaftar; }), koreksi: d.koreksi.filter(baru),
     unit: kab() ? (d.usulanUnit || []).filter(function (x) { return x.status === 'BARU'; }) : [],
     santri: kab() ? d.unit.filter(santriMenunggu) : [],
   };
@@ -2391,10 +2391,11 @@ function kecPeriksa() {
     const b = tombol(teks, kelas, function () {
       yakin(tanya, putusan === 'DITOLAK' ? 'Ya, tolak' : 'Ya, selesai', function () { aksi(b, function () {
         return kirimLalu(fungsi, [x.idTpa, x[kunci], putusan]).then(function () {
-          if (putusan === 'DITERUSKAN') x.diteruskan = true;
+          if (putusan === 'DIDAFTAR') x.didaftar = true;
+          else if (putusan === 'DITERUSKAN') x.diteruskan = true;
           else ['usulan', 'koreksi'].forEach(function (k) { kec.data[k] = kec.data[k].filter(function (y) { return y !== x; }); });
           gambar(posisi);
-          pesan(putusan === 'DITERUSKAN' ? 'Sudah diteruskan ke admin kabupaten.' : 'Sudah disimpan.');
+          pesan(putusan === 'DIDAFTAR' ? x.nama + ' sudah masuk daftar usulan.' : putusan === 'DITERUSKAN' ? 'Sudah diteruskan ke admin kabupaten.' : 'Sudah disimpan.');
         });
       }); }, putusan === 'DITOLAK');
     }, x.nama || '');
@@ -2408,10 +2409,10 @@ function kecPeriksa() {
     return ['Hapus pendaftar ' + namaUnit(u) + '? Nomor HP-nya dilepas dan HP itu keluar. Data unit tetap ada, dan operator yang benar bisa mendaftar lagi.', ['AKSES', u.id, kec.data.akses[u.id].hp], function () { delete kec.data.akses[u.id]; }];
   }); };
   if (!kab()) pendaftar();
-  bagian('Usulan penambahan ustadz/ah', kab() ? 'Jumlah se-kabupaten tetap. Usulan mengisi tempat yang kosong.' : 'Jumlah ustadz/ah diputuskan admin kabupaten.', cek.usulan, function (x) {
+  bagian('Usulan penambahan ustadz/ah', kab() ? 'Masukkan ke daftar usulan dulu. Rincian dan keputusannya ada di Beranda, menu Usulan.' : 'Jumlah ustadz/ah diputuskan admin kabupaten.', cek.usulan, function (x) {
     return [ket(x.idTpa, x.nama, (x.jk === 'PA' ? 'Laki-laki' : 'Perempuan') + ' · ' + [tanggal(x.waktu), lewat(x)].filter(Boolean).join(' · ')),
-      kab() ? tombol('Setujui', 'utama', function () { pergi({ layar: 'k-setuju', usulan: x.id }); }, x.nama) : putus('putuskanUsulan', x, 'id', 'DITERUSKAN', 'Teruskan', 'utama'),
-      putus('putuskanUsulan', x, 'id', 'DITOLAK', 'Tolak', 'bahaya', 'Tolak usulan ' + x.nama + '?')];
+      putus('putuskanUsulan', x, 'id', kab() ? 'DIDAFTAR' : 'DITERUSKAN', kab() ? 'Masukkan ke daftar usulan' : 'Teruskan', 'utama'),
+      !kab() && putus('putuskanUsulan', x, 'id', 'DITOLAK', 'Tolak', 'bahaya', 'Tolak usulan ' + x.nama + '?')];
   }, function (x) { return ['Hapus usulan ' + x.nama + '? Usulan ini hilang dari semua daftar.', ['USULAN', x.id], function () {
     const u = unitKec(x.idTpa), sisa = function (y) { return y.id !== x.id; };
     kec.data.usulan = kec.data.usulan.filter(sisa);
@@ -2507,7 +2508,7 @@ function kecRiwayat() {
 
 // ---------- Admin kabupaten ----------
 /** Layar yang hanya ada untuk admin kabupaten. Haknya tetap diperiksa di server. */
-const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan)$/;
+const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|usulan|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan)$/;
 function kab() { return !!kec && !!kec.data && kec.data.kecamatan === 'KABUPATEN'; }
 function wilayahAdmin(k) { return k === 'KABUPATEN' ? 'Kabupaten Aceh Tengah' : 'Kecamatan ' + k; }
 function daftarKecamatan() { return kec.data.admin.map(function (a) { return [a.kecamatan, a.kecamatan]; }); }
@@ -2545,7 +2546,8 @@ function petakKab() {
     petak('pena', 'persik', 'Pejabat', 'Tanda tangan', buka('k-pejabat'), 'Pejabat penanda tangan'),
     petak('tambah', 'sage', 'Tambah', 'Tempat baru', buka('k-tambah'), 'Tambah tempat mengaji'),
     petak('bulan', 'langit', 'Nonaktif', d.nonaktif.length + ' tempat', buka('k-nonaktif'), 'Tempat yang tidak aktif'),
-    d.salinan && petak('arsip', 'lila', 'Salinan', d.salinan.terakhir ? tanggal(d.salinan.terakhir).replace(/ \d{4}$/, '') : 'Belum ada', buka('k-salinan'), 'Salinan data')];
+    d.salinan && petak('arsip', 'lila', 'Salinan', d.salinan.terakhir ? tanggal(d.salinan.terakhir).replace(/ \d{4}$/, '') : 'Belum ada', buka('k-salinan'), 'Salinan data'),
+    petak('usulan', 'mint', 'Usulan', daftarUsulan().length + ' nama', buka('k-usulan'), 'Daftar usulan ustadz/ah')];
 }
 function berandaKab() {
   const d = kec.data;
@@ -2634,22 +2636,95 @@ function kabNonaktif() {
   })) : buat('p', 'bantuan', 'Tidak ada. Semua tempat mengaji masih aktif.')], []);
 }
 
-/** Penambahan memakai tempat ustadz/ah yang kosong, jadi jumlah se-kabupaten tetap. */
+// ---------- Daftar usulan penambahan ustadz/ah (admin kabupaten) ----------
+function daftarUsulan() { return kec.data.usulan.filter(function (x) { return x.didaftar && unitKec(x.idTpa); }); }
+/** Apakah santri unit itu masih cukup bila pengajarnya bertambah satu. */
+function cekUsulan(u) {
+  const orang = aktif(u).length, santri = jumlahSantri(u.santri), perlu = minimalSantri(orang + 1);
+  const ada = !!tampilNilai('santri', u), cukup = ada && santri >= perlu;
+  return { orang: orang, santri: santri, perlu: perlu, ada: ada, cukup: cukup, teks: !ada ? 'Santri belum diisi' : cukup ? 'Santri cukup' : 'Santri kurang ' + (perlu - santri) };
+}
+function kabUsulan(ke) {
+  const semua = daftarUsulan(), kuota = kec.data.kosong.length, tunggu = perluDiperiksa().usulan.length;
+  const isi = [buat('h2', '', 'Daftar usulan ustadz/ah'), buat('p', 'bantuan', 'Bahan musyawarah. Tekan namanya untuk melihat rincian dan memutuskan.')];
+  if (tunggu) isi.push(gabung(buat('ul'), [baris('centang', tunggu + ' usulan belum dimasukkan', 'Buka menu Periksa', function () { pergi({ layar: 'k-periksa' }); }, 'kurang')]));
+  if (!semua.length) return pasang(isi.concat(kosongan('orang', 'Belum ada nama di daftar ini. Masukkan dari menu Periksa.')), []);
+  const kc = isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan), ul = buat('ul'), hasil = buat('div'), ringkas = buat('p', 'bantuan');
+  const segarkan = function () {
+    const cocok = semua.filter(function (x) { return !kc.nilai() || unitKec(x.idTpa).kecamatan === kc.nilai(); })
+      .sort(function (a, b) { return unitKec(a.idTpa).kecamatan.localeCompare(unitKec(b.idTpa).kecamatan) || urutNama(a, b); });
+    ringkas.textContent = cocok.length + ' nama diusulkan';
+    ul.replaceChildren.apply(ul, cocok.map(function (x) {
+      const u = unitKec(x.idTpa), c = cekUsulan(u);
+      return baris(huruf(x.nama), x.nama, namaUnit(u) + ', ' + u.kecamatan + ' · ' + c.teks, function () { pergi({ layar: 'k-setuju', usulan: x.id }); }, c.cukup ? 'selesai' : 'kurang');
+    }));
+  };
+  kc.pilih.addEventListener('change', function () {
+    ke.kecamatan = kc.nilai();
+    history.replaceState(ke, '');
+    hasil.replaceChildren();
+    segarkan();
+  });
+  segarkan();
+  const unduh = function (jenis, teks) {
+    const b = berikon(tombol(teks, '', function () {
+      const daerah = kc.nilai();
+      hasil.replaceChildren();
+      aksi(b, function () {
+        pesan('Daftar sedang disusun. Mohon tunggu sampai satu menit.');
+        return kirimLalu('siapkanUsulan', [daerah]).then(function () { return panggil('unduhUsulan', [token, jenis, daerah], true); }).then(function (r) {
+          const a = simpanBerkas(r, jenis);
+          hasil.replaceChildren(a);
+          a.click();
+          pesan('Daftar usulan sudah siap. Berkasnya ada di folder Unduhan.');
+        });
+      });
+    }), 'unduh');
+    return b;
+  };
+  pasang(isi.concat(kartu(kuota ? kuota + ' tempat kosong' : 'Kuota belum ada', kuota ? 'Kuota se-kabupaten untuk ' + semua.length + ' usulan' : 'Tempat kosong muncul bila ada ustadz/ah yang sudah tidak mengajar.'),
+    kc, gabung(buat('div', 'berdua'), [unduh('pdf', 'Unduh PDF'), unduh('xlsx', 'Unduh Excel')]), hasil, ringkas, ul), []);
+}
+
+/** Rincian satu usulan. Penambahan memakai tempat ustadz/ah yang kosong, jadi jumlah se-kabupaten tetap. */
 function kabSetuju(ke) {
   const x = kec.data.usulan.find(function (y) { return y.id === ke.usulan; }), u = x && unitKec(x.idTpa);
   if (!u) return pasang([buat('h2', '', 'Usulan ini sudah diputuskan')], []);
-  const dekat = function (k) { return k.unit === u.nama && k.kecamatan === u.kecamatan ? 0 : k.kecamatan === u.kecamatan ? 1 : 2; };
-  const kosong = kec.data.kosong.slice().sort(function (a, b) { return dekat(a) - dekat(b) || a.kecamatan.localeCompare(b.kecamatan) || urutNama(a, b); });
-  const isi = [buat('h2', '', 'Setujui usulan'), kartu(x.nama, (x.jk === 'PA' ? 'Laki-laki' : 'Perempuan') + ' · ' + ketTempat(u) + ', Kecamatan ' + u.kecamatan)];
-  if (!kosong.length) {
-    return pasang(isi.concat(buat('p', '', 'Belum ada tempat yang kosong, jadi usulan ini belum bisa disetujui.'),
-      buat('p', 'bantuan', 'Jumlah ustadz/ah se-kabupaten tidak boleh bertambah. Tempat menjadi kosong bila ada ustadz/ah yang ditandai sudah tidak mengajar.')), []);
-  }
+  const c = cekUsulan(u), daftar = { layar: 'k-usulan' };
+  const jarak = function (k) { return k.unit === u.nama && k.kecamatan === u.kecamatan ? 0 : k.kecamatan === u.kecamatan ? 1 : 2; };
+  const kosong = kec.data.kosong.slice().sort(function (a, b) { return jarak(a) - jarak(b) || a.kecamatan.localeCompare(b.kecamatan) || urutNama(a, b); });
+  const banyak = function (n) { return kosong.filter(function (k) { return jarak(k) <= n; }).length; };
+  const kembar = kec.data.unit.filter(function (y) { return aktif(y).some(function (o) { return polos(o.nama) === polos(x.nama); }); });
+  const rinci = function (pasangan) {
+    return gabung(buat('dl', 'rinci'), pasangan.filter(function (p) { return p && p[1] !== ''; }).reduce(function (a, p) { return a.concat(buat('dt', '', p[0]), buat('dd', p[2] || '', String(p[1]))); }, []));
+  };
+  const isi = [buat('h2', '', 'Rincian usulan'), kartu(x.nama, x.jk === 'PA' ? 'Laki-laki' : 'Perempuan'),
+    rinci([['Tempat mengajar', namaUnit(u)], ['No unit', u.no_unit || ''], ['Kampung', u.kampung || ''], ['Kecamatan', u.kecamatan], ['Kepala unit', u.kepala_unit || ''],
+      ['Diusulkan', tanggal(x.waktu)], kembar.length && ['Perhatian', 'Nama yang sama sudah mengajar di ' + kembar.map(namaUnit).join(', '), 'kurang']]),
+    tombol('Buka data unit', '', function () { bukaUnit(u.id); }),
+    buat('p', 'subjudul', 'Pertimbangan'),
+    rinci([['Jumlah pengajar', c.orang + ' orang'], ['Jumlah santri', c.ada ? c.santri + ' santri' : 'Belum diisi', c.ada ? '' : 'kurang'],
+      ['Bila ditambah 1', (c.orang + 1) + ' pengajar, minimal ' + c.perlu + ' santri'], ['Hasil', c.teks, c.cukup ? 'cukup' : 'kurang'],
+      ['Kuota', kosong.length ? kosong.length + ' tempat kosong (' + banyak(0) + ' di unit ini, ' + banyak(1) + ' di kecamatan ini)' : 'Belum ada tempat kosong', kosong.length ? 'cukup' : 'kurang']])];
+  const tolak = tombol('Tolak', 'bahaya', function () {
+    yakin('Tolak usulan ' + x.nama + '?', 'Ya, tolak', function () {
+      aksi(tolak, function () {
+        return kirimLalu('putuskanUsulan', [x.idTpa, x.id, 'DITOLAK']).then(function () {
+          kec.data.usulan = kec.data.usulan.filter(function (y) { return y.id !== x.id; });
+          pergi(daftar, true, 'mundur');
+          pesan('Usulan ' + x.nama + ' sudah ditolak.');
+        });
+      });
+    }, true);
+  });
+  if (!kosong.length) return pasang(isi.concat(buat('p', 'bantuan', 'Belum bisa disetujui karena jumlah ustadz/ah se-kabupaten tidak boleh bertambah. Biarkan di daftar sampai ada tempat kosong.'), tolak), []);
   const pilih = isianPilih('Menempati bekas tempat', 'Pilih yang sudah tidak mengajar', kosong.map(function (k) { return [k.id, k.nama + ', ' + k.unit + ' (' + k.kecamatan + ')']; }));
   const ya = tombol('Setujui', 'utama');
-  pasang(isi.concat(pilih, buat('p', 'bantuan', 'Ada ' + kosong.length + ' tempat kosong. Dengan cara ini jumlah ustadz/ah se-kabupaten tetap sama.')), [ya], function () {
+  pasang(isi.concat(pilih, buat('p', 'bantuan', 'Dengan cara ini jumlah ustadz/ah se-kabupaten tetap sama.'), tolak), [ya], function () {
     if (!pilih.nilai()) return salahIsi('Pilih tempat yang kosong dulu.');
-    ubahKab(ya, 'setujuiUsulan', [x.idTpa, x.id, pilih.nilai()], { layar: 'k-periksa' }, x.nama + ' sudah ditambahkan.');
+    yakin('Setujui ' + x.nama + ' di ' + namaUnit(u) + '?' + (c.cukup ? '' : ' Perhatian: ' + c.teks.toLowerCase() + '.'), 'Ya, setujui', function () {
+      ubahKab(ya, 'setujuiUsulan', [x.idTpa, x.id, pilih.nilai()], daftar, x.nama + ' sudah ditambahkan.');
+    });
   });
 }
 
