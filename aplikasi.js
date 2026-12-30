@@ -68,7 +68,7 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
 function kirimPermintaan(fungsi, isi) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|siapkanLaporan|unduhLaporan|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -211,7 +211,7 @@ function kirimLatar() {
     if (!aksesHilang(g)) pesan('Jawaban belum tersimpan. ' + g.pesan + (ditolak(g) ? ' Mohon diisi lagi.' : ''), true, !ditolak(g));
   });
 }
-const LANGSUNG = /^(hapusPeriksa|benarkanPendaftar|gantiNomorUnit|linkUnit|putuskanUsulan|putuskanKoreksi|gantiAdmin|tambahAdminKabupaten|ambilFoto|simpanFoto|hapusFoto|ambilFotoMasjid|simpanFotoMasjid|hapusFotoMasjid|simpanMasjid|kosongkanMasjid)$/;
+const LANGSUNG = /^(hapusPeriksa|benarkanPendaftar|gantiNomorUnit|linkUnit|putuskanUsulan|putuskanKoreksi|gantiAdmin|tambahAdminKabupaten|ambilFoto|simpanFoto|hapusFoto|ambilFotoMasjid|simpanFotoMasjid|hapusFotoMasjid|simpanMasjid|kosongkanMasjid|simpanKegiatan|hapusKegiatan|simpanFotoKegiatan|hapusFotoKegiatan|ambilFotoKegiatan)$/;
 /** Untuk aksi yang mengembalikan data baru: kirim dulu jawaban yang tertunda supaya tidak tertimpa. */
 function kirimLalu(fungsi, isi, sekaliSaja) {
   perubahan++;
@@ -397,7 +397,7 @@ function gambar(ke) {
   el('bar-maju').value = (ke.i || 0) + 1;
   el('bar-judul').textContent = maju ? 'Pertanyaan ' + (ke.i + 1) + ' dari ' + LANGKAH.length : kab() ? 'Admin kabupaten' : kec ? wilayahAdmin(kec.data.kecamatan) : '';
   el('bar-kembali').hidden = !mundur(ke);
-  ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, 'k-masjid': kecMasjid,
+  ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, kegiatan: gambarKegiatan, 'kegiatan-lihat': gambarKegiatanLihat, 'kegiatan-isi': gambarKegiatanIsi, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
     'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju,
     'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-akun': kabAkun, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
@@ -415,7 +415,7 @@ function tampil(id) {
   el('bar').hidden = !isi || !!tab;
   if (!isi || tab) el('bar-maju').hidden = true;
   el('aplikasi').className = 'aplikasi' + (tab ? ' bertab' : '') + (id === 'layar-masuk' ? ' gerbang' : '') +
-    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
+    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan|kegiatan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
   if (tab) {
     gambarNav(tab);
     isiKop(/^(beranda|k-awal)$/.test(posisi.layar));
@@ -496,6 +496,8 @@ function mundur(ke) {
   if (ke.layar === 'akun') return null;
   if (ke.layar === 'masjid') return ke.dari || (kec ? depan : null);
   if (ke.layar === 'laporan') return ke.dari || (kec ? depan : null);
+  if (ke.layar === 'kegiatan') return kec && ke.unit ? depan : awal();
+  if (/^kegiatan-/.test(ke.layar)) return ke.dari || { layar: 'kegiatan', unit: ke.unit };
   if (ke.layar === 'langkah') {
     if (ke.orang) return { layar: 'langkah', unit: idUnit, i: ke.i, ubah: ke.ubah, semua: true };
     if (ke.ubah) return { layar: 'ringkas', unit: idUnit };
@@ -602,6 +604,8 @@ function keMasuk() {
   sedangDikirim = {}; perubahan = 0; dataSegar = null;
   kec = null;
   posisi = {};
+  kegiatan = {}; kegiatanDimuat = {};
+  Object.keys(pratinjau).forEach(function (k) { delete pratinjau[k]; });
   [simpananData, simpananLink, simpananAkun, simpananKec, simpananDataKec].forEach(function (s) { s.pasang(''); });
   kunciLink = '';
   siap = Promise.resolve();
@@ -1059,6 +1063,7 @@ function gambarBeranda() {
       petak('kamera', 'lila', 'Foto', foto ? foto + ' foto' : 'Boleh menyusul', ke('foto')),
       u.laporan && petak('laporan', 'persik', 'Laporan', belumLapor(u) ? 'Belum dikirim' : 'Sudah dikirim', function () { pergi({ layar: 'laporan' }); }),
       adaMasjid() && petak('masjid-kecil', 'langit', 'Masjid', 'Data masjid', function () { pergi({ layar: 'masjid' }); }),
+      petak('kegiatan', 'mint', 'Kegiatan', 'Boleh diisi', function () { pergi({ layar: 'kegiatan' }); }, 'Dokumentasi kegiatan'),
     ]), kartuAyat(), lapor];
     bawah = [];
   } else {
@@ -1070,7 +1075,8 @@ function gambarBeranda() {
         x.dikonfirmasi || pernah(x) ? lihat(x.id) : mulai(x.id);
       }, namaUnit(x))]));
     });
-    isi = [sapaan("Assalamu'alaikum", u.nama || 'Nama belum tertulis', infoUnit(u)), buat('h2', '', 'Mohon periksa ' + unit.length + ' tempat mengaji ini'), ul, kartuQuran(), kartuAyat()];
+    isi = [sapaan("Assalamu'alaikum", u.nama || 'Nama belum tertulis', infoUnit(u)), buat('h2', '', 'Mohon periksa ' + unit.length + ' tempat mengaji ini'), ul,
+      gabung(buat('ul', 'petak'), [petak('kegiatan', 'mint', 'Kegiatan', 'Boleh diisi', function () { pergi({ layar: 'kegiatan' }); }, 'Dokumentasi kegiatan')]), kartuQuran(), kartuAyat()];
     bawah = [];
   }
   pasang(isi, bawah);
@@ -1795,6 +1801,138 @@ function kecMasjid(ke) {
   pasang([buat('h2', '', 'Data masjid'), gabung(buat('div', kc ? 'penyaring tiga' : 'penyaring'), [cari, kc, saring]), ringkas, isi, lagi], []);
 }
 
+// ---------- Dokumentasi kegiatan (tidak wajib) ----------
+let kegiatan = {}, kegiatanDimuat = {}; // hanya selama aplikasi terbuka
+const MAKS_FOTO_KEGIATAN = 3;
+/** Mengambil daftar dari server. idTpa kosong berarti semua unit yang boleh dibuka. */
+function muatKegiatan(idTpa) {
+  return siap.then(function () { return panggil('daftarKegiatan', [token, idTpa || ''], true); }).then(function (d) {
+    Object.keys(kegiatan).forEach(function (k) { if (!idTpa || kegiatan[k].idTpa === idTpa) delete kegiatan[k]; });
+    d.forEach(function (x) { kegiatan[x.id] = x; });
+    kegiatanDimuat[idTpa || ''] = Date.now();
+  });
+}
+/** Mengisi layar kosong sambil menunggu server, dengan tombol bila sinyal putus. */
+function tungguKegiatan(ke, idTpa, judul) {
+  pasang([buat('h2', '', judul), gabung(buat('p', 'bantuan'), [buat('span', 'loading loading-spinner'), ' Sedang membuka…'])], []);
+  muatKegiatan(idTpa).then(function () { if (posisi === ke) gambar(ke); }, function (g) {
+    if (aksesHilang(g) || posisi !== ke) return;
+    pasang([buat('h2', '', judul), buat('p', '', g.pesan || 'Ada gangguan.')], [tombol('Coba lagi', 'utama', function () { gambar(ke); })]);
+  });
+}
+function unitKegiatan(id) { return kec ? unitKec(id) : unit.find(function (u) { return u.id === id; }); }
+function gambarKegiatan(ke) {
+  const khusus = ke.unit || '', judul = 'Dokumentasi kegiatan', kunci = kegiatanDimuat[khusus] || kec ? khusus : '';
+  if (!kegiatanDimuat[kunci]) return tungguKegiatan(ke, khusus, judul);
+  // Daftar lama tetap tampil selama yang baru diambil.
+  if (Date.now() - kegiatanDimuat[kunci] > 60000) {
+    kegiatanDimuat[kunci] = Date.now();
+    muatKegiatan(khusus).then(function () { if (posisi === ke && !sibuk && !/^INPUT$/.test((document.activeElement || {}).tagName)) gambar(ke); }, aksesHilang);
+  }
+  const semua = Object.keys(kegiatan).map(function (k) { return kegiatan[k]; })
+    .filter(function (x) { return (!khusus || x.idTpa === khusus) && unitKegiatan(x.idTpa); })
+    .sort(function (a, b) { return urut(b.tanggal, a.tanggal); });
+  const ul = buat('ul'), kosong = buat('p', 'bantuan', 'Tidak ada yang cocok.'), cari = isianCari('Cari kegiatan atau tempat', ke.cari);
+  const kc = kab() && !khusus && isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan);
+  const isi = function () {
+    const q = polos(cari.nilai());
+    const cocok = semua.filter(function (x) {
+      const u = unitKegiatan(x.idTpa);
+      return (!kc || !kc.nilai() || u.kecamatan === kc.nilai()) && polos(x.judul + ' ' + u.nama + ' ' + u.kampung).indexOf(q) >= 0;
+    });
+    ul.replaceChildren.apply(ul, cocok.map(function (x) {
+      const u = unitKegiatan(x.idTpa), n = x.foto.filter(Boolean).length;
+      return baris('kalender', x.judul, [tanggal(x.tanggal), !khusus && (kec || unit.length > 1) && namaUnit(u), kab() && !khusus && u.kecamatan, n ? n + ' foto' : 'belum ada foto'].filter(Boolean).join(' · '),
+        function () { pergi({ layar: 'kegiatan-lihat', unit: x.idTpa, id: x.id, dari: Object.assign({}, ke, { y: window.scrollY }) }); });
+    }));
+    ul.hidden = !cocok.length;
+    kosong.hidden = !!cocok.length;
+  };
+  const berubah = function () {
+    Object.assign(ke, { cari: cari.nilai(), kecamatan: kc ? kc.nilai() : '', y: 0 });
+    history.replaceState(ke, '');
+    isi();
+  };
+  cari.addEventListener('input', berubah);
+  if (kc) kc.pilih.addEventListener('change', berubah);
+  isi();
+  const boleh = !kec || khusus, u = khusus && unitKegiatan(khusus);
+  pasang([buat('h2', '', judul), u && kec && buat('p', 'bantuan', namaUnit(u) + ' · Kecamatan ' + u.kecamatan)].concat(semua.length
+    ? [(kec || semua.length > 5) && !khusus && gabung(buat('div', 'penyaring'), [cari, kc]), ul, kosong]
+    : [gambarSeni('kegiatan', 'seni-kosong'), buat('p', '', boleh ? 'Belum ada kegiatan. Contohnya wisuda santri, pesantren kilat, atau peringatan Maulid.' : 'Belum ada kegiatan yang dikirim operator.'),
+      boleh && buat('p', 'bantuan', 'Bagian ini tidak wajib. Laporan triwulan tetap bisa dikirim tanpa kegiatan.')]),
+  [boleh && berikon(tombol('Tambah kegiatan', 'utama', function () { pergi({ layar: 'kegiatan-isi', unit: khusus || unit[0].id, dari: ke }); }), 'tambah')]);
+}
+/** Satu kegiatan: keterangan dan fotonya. Foto dikirim di sini supaya tulisan yang sedang diisi tidak hilang. */
+function gambarKegiatanLihat(ke) {
+  const x = kegiatan[ke.id], u = unitKegiatan(ke.unit);
+  if (!x && !ke.dicari) {
+    ke.dicari = true;
+    return tungguKegiatan(ke, ke.unit, 'Kegiatan');
+  }
+  if (!x || !u) return pasang([buat('h2', '', 'Kegiatan ini sudah dihapus')], []);
+  const isi = [buat('h2', '', x.judul), buat('p', 'bantuan', tanggal(x.tanggal) + ' · ' + namaUnit(u) + (kab() ? ' · Kecamatan ' + u.kecamatan : '')), x.keterangan && kartu(x.keterangan),
+    buat('p', 'bantuan', 'Paling banyak ' + MAKS_FOTO_KEGIATAN + ' foto, boleh menyusul. Mohon izin wali bila wajah santri terlihat jelas.')];
+  for (let i = 0; i < MAKS_FOTO_KEGIATAN; i++) if (!i || x.foto[i] || x.foto[i - 1]) isi.push(kotakFotoKegiatan(ke, x, i));
+  const buang = berikon(tombol('Hapus kegiatan ini', 'bahaya', function () {
+    yakin('Hapus kegiatan "' + x.judul + '"? Fotonya ikut dihapus dan tidak bisa dikembalikan.', 'Ya, hapus', function () {
+      aksi(buang, function () {
+        return kirimLalu('hapusKegiatan', [x.idTpa, x.id]).then(function () {
+          delete kegiatan[x.id];
+          pergi(mundur(ke), true, 'mundur');
+          pesan('Kegiatan sudah dihapus.');
+        });
+      });
+    }, true);
+  }), 'hapus');
+  isi.push(berikon(tombol('Ubah keterangan', '', function () { pergi({ layar: 'kegiatan-isi', unit: x.idTpa, id: x.id, dari: ke }); }), 'ubah'), buang);
+  pasang(isi, [tombol('Selesai', 'utama', function () { pergi(mundur(ke), false, 'mundur'); })]).classList.add('renggang');
+}
+function kotakFotoKegiatan(ke, x, i) {
+  const simpan = function (r) { kegiatan[r.id] = r; };
+  return kotakUnggah(ke, {
+    kunci: x.id + '-' + i, terisi: x.foto[i], apa: 'foto ' + (i + 1), alt: 'Foto kegiatan ' + (i + 1), kosong: 'Foto ' + (i + 1) + (i ? ' (boleh kosong)' : ''),
+    kirim: function (b) { return kirimLalu('simpanFotoKegiatan', [x.idTpa, x.id, i + 1, b]).then(simpan); },
+    hapus: function () { return kirimLalu('hapusFotoKegiatan', [x.idTpa, x.id, i + 1]).then(simpan); },
+    ambil: function () { return kirimLalu('ambilFotoKegiatan', [x.idTpa, x.id, i + 1]); },
+  });
+}
+function hariIniAceh() { return new Date(Date.now() + TAKENGON.zona * 36e5).toISOString().slice(0, 10); }
+function gambarKegiatanIsi(ke) {
+  const x = ke.id && kegiatan[ke.id];
+  if (ke.id && !x) return gambarKegiatanLihat(ke);
+  // Nomor dibuat sekali di HP, jadi kiriman yang terulang tidak menjadi dua kegiatan.
+  if (!ke.baru) {
+    ke.baru = 'KEG-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+    history.replaceState(ke, '');
+  }
+  const mana = !x && !kec && unit.length > 1 && isianPilih('Tempat mengaji', 'Pilih tempat mengaji', unit.map(function (u) { return [u.id, namaUnit(u)]; }), ke.unit);
+  const judul = isianTeks('Nama kegiatan', x ? x.judul : '', 100), hari = isianTeks('Tanggal kegiatan', '', 10), ket = buat('label', '', 'Keterangan (boleh kosong)'), area = buat('textarea', 'textarea');
+  const iHari = hari.querySelector('input'), simpan = tombol('Simpan', 'utama');
+  judul.querySelector('input').placeholder = 'Contoh: Wisuda santri';
+  iHari.type = 'date';
+  iHari.max = hariIniAceh();
+  iHari.min = '2020-01-01';
+  iHari.value = x ? x.tanggal : hariIniAceh();
+  area.maxLength = 500;
+  area.value = x ? x.keterangan : '';
+  ket.append(area);
+  pasang([buat('h2', '', x ? 'Ubah keterangan kegiatan' : 'Tambah kegiatan'), mana, judul, hari, ket, !x && buat('p', 'bantuan', 'Fotonya ditambahkan setelah disimpan.')], [simpan], function () {
+    const id = mana ? mana.nilai() : ke.unit;
+    if (!id) return salahIsi('Pilih tempat mengajinya dulu.');
+    if (!judul.nilai()) return salahIsi('Tulis nama kegiatannya dulu.');
+    if (!iHari.value) return salahIsi('Pilih tanggal kegiatannya dulu.');
+    if (iHari.value > hariIniAceh()) return salahIsi('Tanggalnya belum lewat. Isi setelah kegiatannya selesai.');
+    aksi(simpan, function () {
+      return kirimLalu('simpanKegiatan', [id, x ? x.id : ke.baru, { judul: judul.nilai(), tanggal: iHari.value, keterangan: area.value }]).then(function (r) {
+        kegiatan[r.id] = r;
+        pergi(x ? ke.dari : { layar: 'kegiatan-lihat', unit: r.idTpa, id: r.id, dari: ke.dari }, true);
+        pesan(x ? 'Perubahan tersimpan.' : 'Kegiatan tersimpan. Sekarang boleh menambahkan fotonya.');
+      });
+    });
+  });
+}
+
 // ---------- Melaporkan kesalahan lain ----------
 function gambarLapor(ke) {
   const u = kini();
@@ -1985,7 +2123,8 @@ function kecAwal() {
   }), [gambarSvg('cari'), buat('span', '', 'Cari tempat atau ustadz/ah'), gabung(buat('i', 'bulat'), [gambarSvg('kanan')])]);
   const menunya = [petak('kompas', 'sage', 'Tempat', d.unit.length + ' unit', buka('k-daftar'), 'Tempat mengaji'),
     (kab() || L) && petak('laporan', 'persik', 'Laporan', L ? d.unit.length - d.unit.filter(belumLapor).length + ' dari ' + d.unit.length : 'Triwulan', kab() ? buka('k-laporan') : keDaftar('laporan'), L ? 'Laporan ' + L.judul : 'Laporan triwulan'),
-    adaMasjid() && petak('masjid-kecil', 'mint', 'Masjid', ringkasKampung().replace(/ kampung.*/, ' kampung'), buka('k-masjid'), 'Data masjid per kampung')];
+    adaMasjid() && petak('masjid-kecil', 'mint', 'Masjid', ringkasKampung().replace(/ kampung.*/, ' kampung'), buka('k-masjid'), 'Data masjid per kampung'),
+    petak('kegiatan', 'lila', 'Kegiatan', 'Dari operator', buka('kegiatan'), 'Dokumentasi kegiatan')];
   pasang([sapaan("Assalamu'alaikum" + (d.supervisor ? ', ' + namaSaja(d.supervisor) : ''), wilayahAdmin(d.kecamatan)), kartuQuran(), cari,
     gabung(buat('ul', 'angka'), Object.keys(STATUS).reverse().map(function (k) { return baris('', n[k].toLocaleString('id-ID'), STATUS[k], keDaftar(k)); })),
     ket && gabung(buat('ul'), [baris('centang', 'Perlu diperiksa', ket, buka('k-periksa'), 'kurang')]),
@@ -2125,6 +2264,7 @@ function kecUnit() {
   if (adaMasjid() && kampungKode(u.kodeKampung)) {
     isi.push(gabung(buat('ul'), [barisMasjid(u.kodeKampung, 'Masjid kampung ' + u.kampung, judulMasjid(masjidDari(u.kodeKampung)), function () { pergi({ layar: 'masjid', kode: u.kodeKampung, unit: u.id }); })]));
   }
+  isi.push(gabung(buat('ul'), [baris('kalender', 'Dokumentasi kegiatan', 'Lihat atau bantu menambahkan', function () { pergi({ layar: 'kegiatan', unit: u.id }); })]));
   if (kab()) isi.push.apply(isi, aturUnitKab(u));
   const riwayat = kec.data.riwayat.filter(function (r) { return r.idTpa === u.id; });
   if (riwayat.length) isi.push(gabung(buat('details'), [buat('summary', '', 'Riwayat ustadz/ah (' + riwayat.length + ')'), daftarRiwayat(riwayat)]));
