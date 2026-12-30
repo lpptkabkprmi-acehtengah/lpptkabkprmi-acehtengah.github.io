@@ -68,7 +68,7 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
 function kirimPermintaan(fungsi, isi) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2501,9 +2501,33 @@ function daftarRiwayat(riwayat, denganUnit) {
     ])]);
   }));
 }
-function kecRiwayat() {
-  const d = kec.data.riwayat;
-  pasang([buat('h2', '', 'Riwayat ustadz/ah'), d.length ? daftarRiwayat(d, true) : kosongan('riwayat', 'Belum ada perubahan ustadz/ah.')], []);
+/** Sama dengan MAKS_RIWAYAT_ di server: hanya yang terbaru yang dikirim ke HP. Berkas unduhan memuat semuanya. */
+const MAKS_RIWAYAT = 200;
+function kecRiwayat(ke) {
+  const d = kec.data.riwayat, judul = buat('h2', '', 'Riwayat ustadz/ah');
+  if (!d.length) return pasang([judul, kosongan('riwayat', 'Belum ada perubahan ustadz/ah.')], []);
+  const kc = kab() && isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan);
+  const jenis = isianPilih('Perubahan', 'Semua perubahan', Object.keys(PERUBAHAN).map(function (k) { return [k, PERUBAHAN[k]]; }), ke.jenis);
+  const ringkas = buat('p', 'bantuan'), isi = buat('div'), hasil = buat('div'), penuh = d.length >= MAKS_RIWAYAT;
+  const segarkan = function () {
+    const cocok = d.filter(function (r) {
+      return (!kc || !kc.nilai() || unitKec(r.idTpa).kecamatan === kc.nilai()) && (!jenis.nilai() || r.perubahan === jenis.nilai());
+    });
+    ringkas.textContent = cocok.length + ' perubahan' + (penuh ? ' dari ' + MAKS_RIWAYAT + ' yang terbaru.' + (kab() ? ' Berkas unduhan memuat semuanya.' : '') : '');
+    isi.replaceChildren(cocok.length ? daftarRiwayat(cocok, true) : buat('p', 'bantuan', 'Tidak ada yang cocok.'));
+  };
+  [kc, jenis].filter(Boolean).forEach(function (s) {
+    s.pilih.addEventListener('change', function () {
+      if (kc) ke.kecamatan = kc.nilai();
+      ke.jenis = jenis.nilai();
+      history.replaceState(ke, '');
+      hasil.replaceChildren();
+      segarkan();
+    });
+  });
+  segarkan();
+  pasang([judul, gabung(buat('div', 'penyaring'), [kc, jenis]),
+    kab() && duaUnduhan('Riwayat', 'Riwayat', hasil, function () { return [kc.nilai(), jenis.nilai()]; }), hasil, ringkas, isi], []);
 }
 
 // ---------- Admin kabupaten ----------
@@ -2644,6 +2668,25 @@ function cekUsulan(u) {
   const ada = !!tampilNilai('santri', u), cukup = ada && santri >= perlu;
   return { orang: orang, santri: santri, perlu: perlu, ada: ada, cukup: cukup, teks: !ada ? 'Santri belum diisi' : cukup ? 'Santri cukup' : 'Santri kurang ' + (perlu - santri) };
 }
+/** Tombol PDF dan Excel. Server menyusun berkasnya (siapkan...), lalu diambil (unduh...). saring() memberi [kecamatan, ...]. */
+function duaUnduhan(fungsi, sebutan, hasil, saring) {
+  return gabung(buat('div', 'berdua'), [['pdf', 'Unduh PDF'], ['xlsx', 'Unduh Excel']].map(function (j) {
+    const b = berikon(tombol(j[1], '', function () {
+      const isi = saring();
+      hasil.replaceChildren();
+      aksi(b, function () {
+        pesan(sebutan + ' sedang disusun. Mohon tunggu sampai satu menit.');
+        return kirimLalu('siapkan' + fungsi, isi).then(function () { return panggil('unduh' + fungsi, [token, j[0], isi[0]], true); }).then(function (r) {
+          const a = simpanBerkas(r, j[0]);
+          hasil.replaceChildren(a);
+          a.click();
+          pesan(sebutan + ' sudah siap. Berkasnya ada di folder Unduhan.');
+        });
+      });
+    }), 'unduh');
+    return b;
+  }));
+}
 function kabUsulan(ke) {
   const semua = daftarUsulan(), kuota = kec.data.kosong.length, tunggu = perluDiperiksa().usulan.length;
   const isi = [buat('h2', '', 'Daftar usulan ustadz/ah'), buat('p', 'bantuan', 'Bahan musyawarah. Tekan namanya untuk melihat rincian dan memutuskan.')];
@@ -2666,24 +2709,8 @@ function kabUsulan(ke) {
     segarkan();
   });
   segarkan();
-  const unduh = function (jenis, teks) {
-    const b = berikon(tombol(teks, '', function () {
-      const daerah = kc.nilai();
-      hasil.replaceChildren();
-      aksi(b, function () {
-        pesan('Daftar sedang disusun. Mohon tunggu sampai satu menit.');
-        return kirimLalu('siapkanUsulan', [daerah]).then(function () { return panggil('unduhUsulan', [token, jenis, daerah], true); }).then(function (r) {
-          const a = simpanBerkas(r, jenis);
-          hasil.replaceChildren(a);
-          a.click();
-          pesan('Daftar usulan sudah siap. Berkasnya ada di folder Unduhan.');
-        });
-      });
-    }), 'unduh');
-    return b;
-  };
   pasang(isi.concat(kartu(kuota ? kuota + ' tempat kosong' : 'Kuota belum ada', kuota ? 'Kuota se-kabupaten untuk ' + semua.length + ' usulan' : 'Tempat kosong muncul bila ada ustadz/ah yang sudah tidak mengajar.'),
-    kc, gabung(buat('div', 'berdua'), [unduh('pdf', 'Unduh PDF'), unduh('xlsx', 'Unduh Excel')]), hasil, ringkas, ul), []);
+    kc, duaUnduhan('Usulan', 'Daftar usulan', hasil, function () { return [kc.nilai()]; }), hasil, ringkas, ul), []);
 }
 
 /** Rincian satu usulan. Penambahan memakai tempat ustadz/ah yang kosong, jadi jumlah se-kabupaten tetap. */
