@@ -68,7 +68,7 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
 function kirimPermintaan(fungsi, isi) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|siapkanUnduhanData|ambilFotoData|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -404,7 +404,7 @@ function gambar(ke) {
   el('bar-kembali').hidden = !mundur(ke);
   ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, nama: gambarNama, 'k-nama': gambarNama, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, kegiatan: gambarKegiatan, 'kegiatan-lihat': gambarKegiatanLihat, 'kegiatan-isi': gambarKegiatanIsi, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
-    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan,
+    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan, 'k-unduhan': kabUnduhan,
     'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-akun': kabAkun, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
   arah = '';
   tampil('layar-isi');
@@ -493,7 +493,7 @@ function mundur(ke) {
   if (ke.layar === 'k-awal') return null;
   if (ke.layar === 'quran') return ke.surah ? { layar: 'quran' } : kec ? awal() : null;
   if (/^k-(nomor|link|ubah|gabung|nama)$/.test(ke.layar)) return depan;
-  if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul|usulan)$/.test(ke.layar)) return { layar: 'k-awal' };
+  if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul|usulan|unduhan)$/.test(ke.layar)) return { layar: 'k-awal' };
   if (ke.layar === 'k-akun') return { layar: 'k-isi-kab', kunci: ke.kunci };
   if (ke.layar === 'k-isi-kab') return { layar: 'k-kabupaten' };
   if (ke.layar === 'k-isi-admin') return { layar: 'k-admin' };
@@ -613,7 +613,7 @@ function keMasuk() {
   namaOperator = null; namaDitanya = false;
   kec = null;
   posisi = {};
-  kegiatan = {}; kegiatanDimuat = {};
+  kegiatan = {}; kegiatanDimuat = {}; fotoUnduhan = {};
   Object.keys(pratinjau).forEach(function (k) { delete pratinjau[k]; });
   [simpananData, simpananLink, simpananAkun, simpananKec, simpananDataKec].forEach(function (s) { s.pasang(''); });
   kunciLink = '';
@@ -2590,7 +2590,7 @@ function kecRiwayat(ke) {
 
 // ---------- Admin kabupaten ----------
 /** Layar yang hanya ada untuk admin kabupaten. Haknya tetap diperiksa di server. */
-const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|usulan|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan)$/;
+const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|usulan|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan|unduhan)$/;
 function kab() { return !!kec && !!kec.data && kec.data.kecamatan === 'KABUPATEN'; }
 function wilayahAdmin(k) { return k === 'KABUPATEN' ? 'Kabupaten Aceh Tengah' : 'Kecamatan ' + k; }
 function daftarKecamatan() { return kec.data.admin.map(function (a) { return [a.kecamatan, a.kecamatan]; }); }
@@ -2629,7 +2629,8 @@ function petakKab() {
     petak('tambah', 'sage', 'Tambah', 'Tempat baru', buka('k-tambah'), 'Tambah tempat mengaji'),
     petak('bulan', 'langit', 'Nonaktif', d.nonaktif.length + ' tempat', buka('k-nonaktif'), 'Tempat yang tidak aktif'),
     d.salinan && petak('arsip', 'lila', 'Salinan', d.salinan.terakhir ? tanggal(d.salinan.terakhir).replace(/ \d{4}$/, '') : 'Belum ada', buka('k-salinan'), 'Salinan data'),
-    petak('usulan', 'mint', 'Usulan', daftarUsulan().length + ' nama', buka('k-usulan'), 'Daftar usulan ustadz/ah')];
+    petak('usulan', 'mint', 'Usulan', daftarUsulan().length + ' nama', buka('k-usulan'), 'Daftar usulan ustadz/ah'),
+    adminUtama() && petak('unduhan', 'persik', 'Unduhan', 'Data dan foto', buka('k-unduhan'), 'Unduhan data')].filter(Boolean);
 }
 function berandaKab() {
   const d = kec.data;
@@ -2744,6 +2745,143 @@ function duaUnduhan(fungsi, sebutan, hasil, saring) {
     }), 'unduh');
     return b;
   }));
+}
+// ---------- Unduhan data lengkap dengan foto (admin utama) ----------
+/** Haknya tetap diperiksa di server. Admin kabupaten yang lain tidak melihat menunya. */
+function adminUtama() { return kab() && (kec.data.adminKab || []).some(function (a) { return a.saya && a.utama; }); }
+let fotoUnduhan = {}; // foto yang sudah diperkecil, hanya selama aplikasi terbuka
+let skripUnduhan = null;
+/** Penyusun berkas hanya dimuat saat dipakai, supaya aplikasi tetap ringan untuk semua orang. */
+function muatPenyusun() {
+  return skripUnduhan = skripUnduhan || new Promise(function (selesai, gagal) {
+    const s = buat('script');
+    s.src = 'unduhan.js';
+    s.onload = function () { selesai(window.UNDUHAN); };
+    s.onerror = function () { skripUnduhan = null; s.remove(); gagal({ jenis: 'JARINGAN', pesan: 'Sinyal terganggu. Coba lagi.' }); };
+    document.head.append(s);
+  });
+}
+/** Semua foto dibuat sama besar (4:3, dipotong dari tengah), supaya berkasnya rapi dan ringan. */
+function fotoRapi(byte, ukuran) {
+  return bukaGambar(new Blob([byte], { type: 'image/jpeg' })).then(function (g) {
+    const k = buat('canvas'), skala = Math.max(ukuran.lebar / g.width, ukuran.tinggi / g.height);
+    k.width = ukuran.lebar;
+    k.height = ukuran.tinggi;
+    k.getContext('2d').drawImage(g, (k.width - g.width * skala) / 2, (k.height - g.height * skala) / 2, g.width * skala, g.height * skala);
+    if (g.close) g.close(); else URL.revokeObjectURL(g.src);
+    return keByte(k.toDataURL('image/jpeg', 0.8).split(',')[1]);
+  });
+}
+function logoUnduhan(nama) {
+  const g = new Image();
+  g.src = 'gambar/' + nama + '.webp';
+  return g.decode().then(function () {
+    const k = buat('canvas'), c = k.getContext('2d');
+    k.width = g.naturalWidth;
+    k.height = g.naturalHeight;
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, k.width, k.height);
+    c.drawImage(g, 0, 0);
+    return { isi: keByte(k.toDataURL('image/jpeg', 0.92).split(',')[1]), lebar: k.width, tinggi: k.height };
+  });
+}
+/** Data yang ditulis ke berkas, dikelompokkan per kecamatan. */
+function isiUnduhan(jenis, kecamatan) {
+  const kelompok = {}, masuk = function (k, x) { if (!kecamatan || k === kecamatan) (kelompok[k] = kelompok[k] || []).push(x); };
+  if (jenis === 'masjid') {
+    daftarKampung().forEach(function (k) {
+      const m = masjidDari(k.kode), status = m.status === 'TIDAK' ? 'tidak' : m.nama ? 'ada' : 'belum';
+      masuk(k.kecamatan, Object.assign({ kode: k.kode, kampung: k.nama, status: status }, status === 'ada' ? { nama: m.nama, jenis: m.jenis, alamat: m.alamat } : { nama: '', jenis: '', alamat: '' }));
+    });
+  } else {
+    kec.data.unit.slice().sort(urutNama).forEach(function (u) {
+      masuk(u.kecamatan, {
+        id: u.id, nama: namaUnit(u), no: u.no_unit, kampung: u.kampung, kepala: u.kepala_unit, hari: u.hari, pukul: u.pukul, tempat: tampilNilai('tempat', u), santri: tampilNilai('santri', u),
+        operator: (kec.data.akses[u.id] || {}).nama || '', ustadz: aktif(u).map(function (o) { return { nama: o.nama, jk: o.jk, dicek: !belum(o) }; }),
+      });
+    });
+  }
+  return Object.keys(kelompok).sort().map(function (k) { return { kecamatan: k, baris: kelompok[k] }; });
+}
+/** Mengambil foto yang belum ada, 8 sekali minta dan 3 permintaan bersamaan. Mengembalikan {kunci: foto}. */
+function kumpulkanFoto(jenis, perlu, tandanya, ukuran, maju) {
+  const sebutan = function (k) { return jenis + ' ' + k + ' ' + tandanya[k]; };
+  const antre = perlu.filter(function (k) { return !fotoUnduhan[sebutan(k)]; }), jumlah = antre.length;
+  let selesai = 0;
+  const pekerja = function () {
+    const bagian = antre.splice(0, 8);
+    if (!bagian.length) return Promise.resolve();
+    return panggil('ambilFotoData', [token, jenis, bagian], true).then(function (r) {
+      return bagian.reduce(function (p, k) {
+        return p.then(function () { return r[k] ? fotoRapi(keByte(r[k]), ukuran).then(function (b) { fotoUnduhan[sebutan(k)] = b; }, function () {}) : null; });
+      }, Promise.resolve());
+    }).then(function () {
+      selesai += bagian.length;
+      maju('Mengambil foto: ' + selesai + ' dari ' + jumlah);
+      return pekerja();
+    });
+  };
+  if (jumlah) maju('Mengambil foto: 0 dari ' + jumlah);
+  return Promise.all([pekerja(), pekerja(), pekerja()]).then(function () {
+    const hasil = {};
+    perlu.forEach(function (k) { if (fotoUnduhan[sebutan(k)]) hasil[k] = fotoUnduhan[sebutan(k)]; });
+    return hasil;
+  });
+}
+function kabUnduhan(ke) {
+  if (!adminUtama()) return pasang([buat('h2', '', 'Halaman ini khusus admin utama')], []);
+  const kc = isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan), hasil = buat('div'), maju = buat('p', 'lama');
+  maju.setAttribute('role', 'status');
+  maju.hidden = true;
+  const kabar = function (t) { maju.textContent = t; maju.hidden = !t; };
+  const kerjakan = function (b, jenis, format) {
+    const pilih = kc.nilai();
+    let layarNyala = null, gagalBaca = 0;
+    hasil.replaceChildren();
+    aksi(b, function () {
+      kabar('Menyiapkan data. Mohon jangan tutup aplikasi.');
+      // Layar HP dijaga tetap menyala bila bisa, karena pengambilan foto terhenti saat layar mati.
+      if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { layarNyala = w; }).catch(function () {});
+      return Promise.all([muatPenyusun(), kirimLalu('siapkanUnduhanData', [])]).then(function (r) {
+        const U = r[0], d = r[1], kunci = jenis === 'masjid' ? 'kode' : 'id', tandanya = d.foto[jenis === 'masjid' ? 'masjid' : 'unit'];
+        kec.data = d.data;
+        kec.segar = Date.now();
+        const kelompok = isiUnduhan(jenis, pilih), perlu = [];
+        kelompok.forEach(function (k) { k.baris.forEach(function (x) { if (tandanya[x[kunci]]) perlu.push(x[kunci]); }); });
+        return Promise.all([kumpulkanFoto(jenis === 'masjid' ? 'masjid' : 'unit', perlu, tandanya, U.FOTO, kabar), logoUnduhan('logo-bkprmi'), logoUnduhan('logo-lpptka')]).then(function (f) {
+          gagalBaca = perlu.length - Object.keys(f[0]).length;
+          kabar('Menyusun berkas…');
+          return new Promise(function (lanjut) { setTimeout(lanjut, 60); }).then(function () {
+            return U.susun(jenis, format, { wilayah: pilih ? 'Kecamatan ' + pilih : 'Semua kecamatan', tanggal: tanggal(Date.now()), kelompok: kelompok, foto: f[0], logo: [f[1], f[2]] });
+          });
+        });
+      }).then(function (blob) {
+        const nama = (jenis === 'masjid' ? 'Data Masjid ' : 'Data Ustadz-ah ') + (pilih ? 'Kecamatan ' + pilih : 'Kabupaten Aceh Tengah') + ' ' + hariAceh(Date.now()).map(function (x) { return String(x).padStart(2, '0'); }).join('-');
+        const a = tautanBerkas(blob, nama + '.' + format, format);
+        hasil.replaceChildren(a);
+        a.click();
+        pesan('Berkas sudah siap (' + (blob.size / 1048576).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' MB). Ada di folder Unduhan.' + (gagalBaca ? ' ' + gagalBaca + ' foto tidak bisa dibaca.' : ''));
+      }).finally(function () {
+        kabar('');
+        if (layarNyala) layarNyala.release().catch(function () {});
+      });
+    });
+  };
+  const bagian = function (seni, judul, ket, jenis) {
+    const dua = [['pdf', 'PDF'], ['xlsx', 'Excel']].map(function (j) {
+      const b = berikon(tombol(j[1], '', function () { kerjakan(b, jenis, j[0]); }, judul), 'unduh');
+      return b;
+    });
+    return gabung(buat('div', 'kartu'), [gabung(buat('div', 'kepala-daftar'), [gambarSeni(seni), gabung(buat('div'), [buat('p', 'nilai', judul), buat('p', 'bantuan', ket)])]), gabung(buat('div', 'berdua'), dua)]);
+  };
+  kc.pilih.addEventListener('change', function () {
+    ke.kecamatan = kc.nilai();
+    history.replaceState(ke, '');
+    hasil.replaceChildren();
+  });
+  pasang([buat('h2', '', 'Unduhan data'), buat('p', 'bantuan', 'Khusus admin utama. Setiap tempat memuat satu foto dokumentasi.'), kc, maju, hasil,
+    bagian('ustadz', 'Data ustadz/ah', 'Per tempat mengaji, dengan foto pembelajaran', 'ustadz'), bagian('masjid-kecil', 'Data masjid', 'Per kampung, dengan foto masjid', 'masjid'),
+    buat('p', 'bantuan', 'Semua kecamatan bisa memakan beberapa menit dan kuota internet. Sebaiknya memakai WiFi atau laptop.')], []);
 }
 function kabUsulan(ke) {
   const semua = daftarUsulan(), kuota = kec.data.kosong.length, tunggu = perluDiperiksa().usulan.length;
@@ -3070,11 +3208,17 @@ function kabLaporan() {
 }
 /** Tautan ke berkas di memori HP. Tetap tampil, untuk HP yang tidak mengunduh sendiri. */
 function simpanBerkas(r, jenis) {
-  const huruf = atob(r.isi), isi = new Uint8Array(huruf.length);
+  return tautanBerkas(new Blob([keByte(r.isi)], { type: jenis === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), r.nama, jenis);
+}
+function keByte(base64) {
+  const huruf = atob(base64), isi = new Uint8Array(huruf.length);
   for (let i = 0; i < huruf.length; i++) isi[i] = huruf.charCodeAt(i);
+  return isi;
+}
+function tautanBerkas(blob, nama, jenis) {
   const a = buat('a', GAYA_TOMBOL[''] + ' tautan', 'Simpan berkas ' + (jenis === 'pdf' ? 'PDF' : 'Excel'));
-  a.href = URL.createObjectURL(new Blob([isi], { type: jenis === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  a.download = r.nama;
+  a.href = URL.createObjectURL(blob);
+  a.download = nama;
   return a;
 }
 
