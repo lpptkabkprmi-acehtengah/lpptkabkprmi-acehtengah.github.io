@@ -2027,7 +2027,7 @@ function hapusIsian(u) {
 const MAKS_BARIS = 60;
 function kecDaftar(ke) {
   const semua = kec.data.unit.slice().sort(urutNama).map(function (u) {
-    return { u: u, status: statusUnit(u), nama: polos(u.nama + ' ' + u.kampung + ' ' + u.no_unit), orang: aktif(u).map(function (x) { return [polos(x.nama), x.nama]; }) };
+    return { u: u, status: statusUnit(u), nama: polos(u.nama + ' ' + u.kampung + ' ' + u.no_unit), hp: (kec.data.akses[u.id] || {}).hp || '', orang: aktif(u).map(function (x) { return [polos(x.nama), x.nama]; }) };
   });
   const cocokSaring = {
     nomor: function (x) { return !!kec.data.akses[x.u.id]; },
@@ -2054,16 +2054,18 @@ function kecDaftar(ke) {
   };
   const isiDaftar = function () {
     const q = polos(cari.nilai()), s = saring.nilai(), cocok = [];
+    // Bila yang ditulis angka, dicari juga di nomor HP operator.
+    const angka = /^[\d\s+-]{5,}$/.test(cari.nilai()) ? cari.nilai().replace(/\D/g, '').replace(/^62/, '0') : '';
     diKecamatan().forEach(function (x) {
       if (!lolos(x, s)) return;
-      if (x.nama.indexOf(q) >= 0) return cocok.push([x, '']);
+      if (x.nama.indexOf(q) >= 0 || (angka && x.hp.indexOf(angka) >= 0)) return cocok.push([x, '']);
       const o = x.orang.find(function (y) { return y[0].indexOf(q) >= 0; });
       if (o) cocok.push([x, o[1]]);
     });
     const tampilnya = ke.semua ? cocok : cocok.slice(0, MAKS_BARIS);
     ul.replaceChildren.apply(ul, tampilnya.map(function (c) {
       const x = c[0], u = x.u;
-      return baris(huruf(u.nama), namaUnit(u), c[1] ? c[1] : [kc && !kc.nilai() ? u.kecamatan : u.kampung, STATUS[x.status]].filter(Boolean).join(' · '),
+      return baris(huruf(u.nama), namaUnit(u), c[1] ? c[1] : [kc && !kc.nilai() ? u.kecamatan : u.kampung, STATUS[x.status], x.hp && 'HP ' + tulisNomor(x.hp)].filter(Boolean).join(' · '),
         function () { bukaUnit(u.id); }, c[1] ? '' : x.status);
     }));
     ul.hidden = !cocok.length;
@@ -2827,7 +2829,7 @@ function terimaKec(d, cap) {
   if (sama) return;
   kec.data = d;
   // Halaman laporan tidak digambar ulang supaya pilihan triwulan tidak hilang.
-  if (!sibuk && /^k-(awal|periksa|riwayat)$/.test(posisi.layar)) gambar(Object.assign({}, posisi, { y: window.scrollY }));
+  if (!sibuk && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName) && /^k-(awal|periksa|riwayat|daftar|unit)$/.test(posisi.layar)) gambar(Object.assign({}, posisi, { y: window.scrollY }));
 }
 function segarkanKec() {
   if (!token || kec.memuat || Date.now() - (kec.segar || 0) < 60000) return;
