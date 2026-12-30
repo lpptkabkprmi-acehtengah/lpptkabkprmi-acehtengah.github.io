@@ -849,11 +849,17 @@ function jamAceh(w) { return new Date(w + TAKENGON.zona * 36e5).toISOString().sl
 function salatBerikut(kiniMs) {
   return waktuSalat(hariAceh(kiniMs)).concat(waktuSalat(hariAceh(kiniMs + 864e5))).find(function (x) { return x[1] > kiniMs; });
 }
+const BULAN_HIJRIAH = ['Muharam', 'Safar', 'Rabiulawal', 'Rabiulakhir', 'Jumadilawal', 'Jumadilakhir', 'Rajab', 'Syakban', 'Ramadan', 'Syawal', 'Zulkaidah', 'Zulhijah'];
+/** Hanya angkanya yang diambil dari HP. Nama bulan bawaan sebagian Android keliru, misalnya Rajab menjadi "Juli". */
 function tanggalHijriah(w) {
   try {
-    const f = new Intl.DateTimeFormat('id-ID-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
-    return f.resolvedOptions().calendar.indexOf('islamic') === 0 ? f.format(w).replace(/\s*(H|AH)?$/, ' H') : '';
-  } catch (g) { return ''; }
+    const f = new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    if (f.resolvedOptions().calendar.indexOf('islamic') !== 0) return '';
+    const n = {};
+    f.formatToParts(w).forEach(function (x) { n[x.type] = parseInt(x.value, 10); });
+    const bulan = BULAN_HIJRIAH[n.month - 1];
+    return bulan && n.day && n.year ? n.day + ' ' + bulan + ' ' + n.year + ' H' : '';
+  } catch (e) { return ''; }
 }
 function isiKop(beranda) {
   const w = new Date(), hijriah = beranda && tanggalHijriah(w);
