@@ -68,7 +68,7 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
 function kirimPermintaan(fungsi, isi) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1814,7 +1814,7 @@ function ringkasKampung() {
 function kecMasjid(ke) {
   const semua = daftarKampung(), jumlah = {};
   kec.data.unit.forEach(function (u) { jumlah[u.kodeKampung] = (jumlah[u.kodeKampung] || 0) + 1; });
-  const cari = isianCari('Cari kampung atau masjid', ke.cari), isi = buat('div'), ringkas = buat('p', 'bantuan');
+  const cari = isianCari('Cari kampung atau masjid', ke.cari), isi = buat('div'), ringkas = buat('p', 'bantuan'), hasil = buat('div');
   const kc = kab() && isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan);
   const saring = isianPilih('Tampilkan', 'Semua kampung', []);
   const cocokSaring = {
@@ -1860,6 +1860,7 @@ function kecMasjid(ke) {
   const berubah = function () {
     Object.assign(ke, { cari: cari.nilai(), kecamatan: kc ? kc.nilai() : '', saring: saring.nilai(), y: 0, semua: false });
     history.replaceState(ke, '');
+    hasil.replaceChildren();
     isiDaftar();
   };
   cari.addEventListener('input', berubah);
@@ -1867,7 +1868,9 @@ function kecMasjid(ke) {
   if (kc) kc.pilih.addEventListener('change', function () { isiSaring(saring.nilai()); berubah(); });
   isiSaring(ke.saring);
   isiDaftar();
-  pasang([buat('h2', '', 'Data masjid'), gabung(buat('div', kc ? 'penyaring tiga' : 'penyaring'), [cari, kc, saring]), ringkas, isi, lagi], []);
+  pasang([buat('h2', '', 'Data masjid'), gabung(buat('div', kc ? 'penyaring tiga' : 'penyaring'), [cari, kc, saring]),
+    kab() && duaUnduhan('Masjid', 'Data masjid', hasil, function () { return [kc.nilai(), saring.nilai()]; }),
+    kab() && buat('p', 'bantuan', 'Berkas mengikuti pilihan Kecamatan dan Tampilkan.'), hasil, ringkas, isi, lagi], []);
 }
 
 // ---------- Dokumentasi kegiatan (tidak wajib) ----------
