@@ -436,13 +436,14 @@ function menu() {
   const m = [['data', 'rumah', 'Beranda'], ['akun', 'orang', 'Akun']];
   if (unit.some(function (u) { return u.laporan; })) m.splice(1, 0, ['laporan', 'laporan', 'Laporan', unit.filter(belumLapor).length]);
   if (adaMasjid()) m.splice(m.length - 1, 0, ['masjid', 'kubah', 'Masjid']);
+  m.splice(m.length - 1, 0, ['quran', 'buku', "Al-Qur'an"]);
   return m;
 }
 /** Menu yang sedang dibuka, atau kosong bila layar ini memakai tombol Kembali. */
 function menuAktif(ke) {
   if (!ke.layar || ke.layar === 'masuk' || (!kec && !unit.length) || mundur(ke)) return '';
   if (kec) return /^k-(awal|periksa|daftar|riwayat|laporan)$/.test(ke.layar) ? ke.layar : '';
-  return { beranda: 'data', ringkas: 'data', laporan: 'laporan', masjid: 'masjid', akun: 'akun' }[ke.layar] || '';
+  return { beranda: 'data', ringkas: 'data', laporan: 'laporan', masjid: 'masjid', quran: 'quran', akun: 'akun' }[ke.layar] || '';
 }
 function gambarNav(aktifnya) {
   const nav = el('nav'), m = menu(), tanda = m.map(function (x) { return x[0]; }).join();
@@ -484,7 +485,7 @@ if (document.fonts) document.fonts.ready.then(letakkanPenanda);
 function mundur(ke) {
   const depan = kec ? { layar: 'k-unit', unit: idUnit } : { layar: 'beranda' };
   if (ke.layar === 'k-awal') return null;
-  if (ke.layar === 'quran') return ke.surah ? { layar: 'quran' } : awal();
+  if (ke.layar === 'quran') return ke.surah ? { layar: 'quran' } : kec ? awal() : null;
   if (/^k-(nomor|link|ubah|gabung)$/.test(ke.layar)) return depan;
   if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul)$/.test(ke.layar)) return { layar: 'k-awal' };
   if (ke.layar === 'k-akun') return { layar: 'k-isi-kab', kunci: ke.kunci };
@@ -1062,7 +1063,7 @@ function gambarBeranda() {
       : pernah(u) ? [buat('h2', '', 'Mohon bantu periksa data ini'), buat('p', 'bantuan', 'Jawaban sebelumnya sudah tersimpan.'), tombol('Lanjutkan', 'utama', function () { lihat(u.id); }), tombol('Periksa dari awal', 'ringan', function () { mulai(u.id); })]
       : [buat('h2', '', 'Mohon bantu periksa data ini'), buat('p', 'bantuan', 'Cukup menjawab ' + LANGKAH.length + ' pertanyaan singkat. Jawaban tersimpan sendiri, dan boleh dilanjutkan kapan saja.'), tombol('Mulai', 'utama', function () { mulai(u.id); })];
     const orang = aktif(u).length, foto = u.foto.filter(Boolean).length;
-    isi = [sapaan("Assalamu'alaikum", u.nama || 'Nama belum tertulis', infoUnit(u), capaian(u)), gabung(buat('div', 'tugas'), tugas), kartuQuran(), gabung(buat('ul', 'petak'), [
+    isi = [sapaan("Assalamu'alaikum", u.nama || 'Nama belum tertulis', infoUnit(u), capaian(u)), gabung(buat('div', 'tugas'), tugas), selesai && ajakanMasjid(u), kartuQuran(), gabung(buat('ul', 'petak'), [
       petak('kitab', 'sage', 'Data unit', 'Lihat dan ubah', function () { lihat(u.id); }),
       petak('ustadz', 'mint', 'Ustadz/ah', orang + ' orang', ke('ustadz')),
       petak('santri', 'persik', 'Santri', tampilNilai('santri', u) ? jumlahSantri(u.santri) + ' orang' : 'Belum diisi', ke('santri')),
@@ -1081,7 +1082,7 @@ function gambarBeranda() {
         x.dikonfirmasi || pernah(x) ? lihat(x.id) : mulai(x.id);
       }, namaUnit(x))]));
     });
-    isi = [sapaan("Assalamu'alaikum", u.nama || 'Nama belum tertulis', infoUnit(u)), buat('h2', '', 'Mohon periksa ' + unit.length + ' tempat mengaji ini'), ul,
+    isi = [sapaan("Assalamu'alaikum", u.nama || 'Nama belum tertulis', infoUnit(u)), buat('h2', '', 'Mohon periksa ' + unit.length + ' tempat mengaji ini'), ul, ajakanMasjid(unit.find(function (x) { return x.dikonfirmasi && masjidKosong(x); })),
       gabung(buat('ul', 'petak'), [petak('kegiatan', 'mint', 'Kegiatan', 'Boleh diisi', function () { pergi({ layar: 'kegiatan' }); }, 'Dokumentasi kegiatan')]), kartuQuran(), kartuAyat()];
     bawah = [];
   }
@@ -1668,6 +1669,17 @@ function barisMasjid(kode, judul, ket, klik) {
 function kampungOperator() {
   return unit.map(function (u) { return u.kodeKampung; }).filter(function (k, i, s) { return k && s.indexOf(k) === i && kampungKode(k); });
 }
+/** Masjid di kampung unit ini belum diisi siapa pun. Hanya untuk operator. */
+function masjidKosong(u) {
+  return !kec && !!u.masjid && !!kampungKode(u.kodeKampung) && !sudahDiisi({ kode: u.kodeKampung });
+}
+/** Ajakan mengisi data masjid, sesudah data unit terkirim. Hilang sendiri bila sudah diisi. */
+function ajakanMasjid(u) {
+  if (!u || !masjidKosong(u)) return null;
+  return gabung(buat('div', 'tugas ajakan'), [gambarSeni('masjid-kecil'), buat('h2', '', 'Satu lagi, Ustadz/ah'),
+    buat('p', 'bantuan', 'Mohon bantu lengkapi data masjid di Kampung ' + kampungKode(u.kodeKampung).nama + '. Hanya sebentar.'),
+    tombol('Isi data masjid', 'utama', function () { pergi({ layar: 'masjid', kode: u.kodeKampung, dari: Object.assign({}, posisi, { baru: false }), ajakan: true }); })]);
+}
 function gambarMasjid(ke) {
   let kode = ke.kode;
   if (!kode) {
@@ -1696,8 +1708,9 @@ function gambarMasjid(ke) {
       return kirimLalu('simpanMasjid', [kode, isian]).then(function (r) {
         pasangMasjid(r);
         if (isian.status === 'TIDAK') delete pratinjau['masjid-' + kode];
-        gambar(posisi);
-        pesan(teks);
+        const tuntas = ke.ajakan && (r.masjid.foto || r.masjid.status === 'TIDAK');
+        if (tuntas) pergi({ layar: 'beranda' }, true); else gambar(posisi);
+        pesan(tuntas ? 'Terima kasih, Ustadz/ah. ' + teks : ke.ajakan ? teks + ' Fotonya boleh ditambahkan sekarang atau nanti.' : teks);
       });
     });
   };
@@ -2000,6 +2013,8 @@ function gambarRingkas(ke) {
   });
   const lapor = tombol('Laporkan kesalahan lain', 'ringan', function () { pergi({ layar: 'lapor', unit: u.id, dari: { layar: 'ringkas', unit: u.id } }); });
   const isi = [], bawah = [];
+  const ajakan = lengkap && ajakanMasjid(u);
+  if (ajakan) isi.push(ajakan);
   if (lengkap) isi.push(buat('p', 'bantuan', 'Tekan Ubah hanya bila ada perubahan.'));
   else isi.push(buat('h2', '', kurang.length === 1 && santriMenunggu(u) ? 'Menunggu persetujuan admin kabupaten' : kurang.length ? 'Masih ada ' + kurang.length + ' yang perlu dilengkapi' : 'Apakah semua sudah benar?'));
   isi.push(ul);
@@ -2025,7 +2040,7 @@ function gambarRingkas(ke) {
   pasang(isi, bawah);
   if (lengkap) {
     el('layar-isi').prepend(sampul(ke.baru ? 'Selesai, terima kasih' : 'Data sudah lengkap', namaUnit(u),
-      ke.baru ? 'Data' + (u.laporan ? ' dan laporan ' + u.laporan.judul : '') + ' sudah kami terima. Halaman ini boleh ditutup.' : infoUnit(u), true));
+      ke.baru ? 'Data' + (u.laporan ? ' dan laporan ' + u.laporan.judul : '') + ' sudah kami terima.' + (ajakan ? '' : ' Halaman ini boleh ditutup.') : infoUnit(u), true));
   }
 }
 
