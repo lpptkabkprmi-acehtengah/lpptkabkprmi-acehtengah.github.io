@@ -68,7 +68,7 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
 function kirimPermintaan(fungsi, isi, nomor) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|siapkanUnduhanData|ambilFotoData|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 35000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|siapkanUnduhanData|ambilFotoData|buatSalinanSekarang|siapkanPenyesuaian|salinanPenyesuaian|terapkanPenyesuaian)$/.test(fungsi) ? 120000 : 35000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -2834,6 +2834,25 @@ function kumpulkanFoto(jenis, perlu, tandanya, ukuran, maju) {
     return hasil;
   });
 }
+/** Perintah lama dikirim sekali saja. Bila jawabannya tidak sampai, tahapnya ditanyakan sampai selesai, gagal, atau 5 menit. */
+function tungguPenyesuaian(fungsi, isi, tujuan, kabar) {
+  const mulai = Date.now();
+  return panggil(fungsi, [token].concat(isi), false).catch(function (g) {
+    if (g.jenis !== 'JARINGAN' && g.jenis !== 'SIBUK') throw g;
+    return new Promise(function (selesai, gagal) {
+      (function tanya() {
+        panggil('statusPenyesuaian', [token], true).then(function (s) {
+          const t = s.tahap || {};
+          if (s.selesai || t.tahap === tujuan) return selesai();
+          if (t.gagal) return gagal({ pesan: 'Belum berhasil pada tahap "' + t.tahap + '": ' + t.gagal });
+          if (Date.now() - mulai > 300000) return gagal({ pesan: 'Belum selesai setelah 5 menit. Tahap terakhir: ' + (t.tahap || 'belum mulai') + '.' });
+          kabar((t.tahap || 'Menunggu server') + '. Masih dikerjakan, mohon jangan tutup aplikasi.');
+          setTimeout(tanya, 6000);
+        }, function (g) { if (g.jenis === 'JARINGAN' && Date.now() - mulai < 300000) setTimeout(tanya, 6000); else gagal(g); });
+      })();
+    });
+  });
+}
 /** Penyesuaian ustadz/ah dengan tanda terima: rencananya dilihat dulu dalam PDF, baru diterapkan. */
 function kartuPenyesuaian(kabar) {
   const hasil = buat('div', 'tumpuk'), jumlah = function (d, k) { return d.ringkas.reduce(function (a, r) { return a + r[k]; }, 0); };
@@ -2852,13 +2871,14 @@ function kartuPenyesuaian(kabar) {
       const d = r.laporan, terapkan = !r.selesai && berikon(tombol('Terapkan penyesuaian', 'utama', function () {
         yakin('Terapkan penyesuaian sekarang? Daftar ustadz/ah disamakan dengan tanda terima: ' + jumlah(d, 'masuk') + ' masuk dan ' + jumlah(d, 'keluar') + ' keluar. Salinan seluruh data dibuat lebih dulu.', 'Ya, terapkan', function () {
           aksi(terapkan, function () {
-            kabar('Membuat salinan data, lalu menyesuaikan. Mohon tunggu sampai dua menit.');
-            return kirimLalu('terapkanPenyesuaian', [r.sidik]).then(function (s) {
+            kabar('Tahap 1 dari 2: membuat salinan data. Mohon tunggu.');
+            return tungguPenyesuaian('salinanPenyesuaian', [], 'Salinan siap', kabar).then(function () {
+              kabar('Tahap 2 dari 2: menyesuaikan data. Mohon tunggu.');
+              return tungguPenyesuaian('terapkanPenyesuaian', [r.sidik], 'Selesai', kabar);
+            }).then(function () { return kirimLalu('siapkanPenyesuaian', []); }).then(function (s) {
+              if (!s.selesai) throw { pesan: 'Penyesuaian belum selesai. Coba lagi.' };
               kec.segar = 0;
               return tampil(s).then(function () { pesan('Penyesuaian berhasil. Laporannya bisa diunduh di bawah.'); });
-            }, function (g) {
-              if (g.jenis !== 'JARINGAN' && g.jenis !== 'SIBUK') throw g;
-              throw { pesan: 'Jawaban server belum sampai. Tunggu dua menit, lalu tekan "Lihat perubahan" untuk memeriksa apakah sudah diterapkan.' };
             }).finally(function () { kabar(''); });
           });
         });
