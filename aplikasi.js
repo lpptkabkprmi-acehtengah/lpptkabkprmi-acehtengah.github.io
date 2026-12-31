@@ -66,13 +66,13 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 
 // ---------- Hubungan ke server ----------
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
-function kirimPermintaan(fungsi, isi) {
+function kirimPermintaan(fungsi, isi, nomor) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|siapkanUnduhanData|ambilFotoData|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 45000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|siapkanUnduhanData|ambilFotoData|buatSalinanSekarang)$/.test(fungsi) ? 120000 : 35000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ fungsi: fungsi, isi: isi }),
+    body: JSON.stringify(nomor ? { fungsi: fungsi, isi: isi, nomor: nomor } : { fungsi: fungsi, isi: isi }),
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     signal: batas.signal,
@@ -86,19 +86,21 @@ function kirimPermintaan(fungsi, isi) {
  * Memanggil server. Bila sibuk, dicoba ulang otomatis. Bila koneksi putus, hanya yang aman
  * diulang yang dicoba lagi. Bila sesi habis dan HP ini diingat, masuk lagi tanpa bertanya.
  * Isi pertama selalu token, kecuali untuk fungsi masuk.
+ * nomor: tanda acak untuk perintah yang tidak boleh terjadi dua kali. Server mengenalinya, jadi ikut aman diulang.
  */
-function panggil(fungsi, isi, amanDiulang) {
+function panggil(fungsi, isi, amanDiulang, nomor) {
   let ke = 0, sudahMasukLagi = false;
   return new Promise(function (selesai, gagal) {
     (function coba() {
       ke++;
       const ulang = function (galat) {
         if (ke >= 4) return gagal(galat);
-        setTimeout(coba, ke * 1500 + Math.random() * 1000);
+        // Yang pertama cepat, karena biasanya hanya tersendat sesaat.
+        setTimeout(coba, [500, 2500, 5000][ke - 1] + Math.random() * 1000);
       };
-      kirimPermintaan(fungsi, isi).then(function (r) {
+      kirimPermintaan(fungsi, isi, nomor).then(function (r) {
         if (r.ok) return selesai(r.data);
-        if (r.jenis === 'SIBUK') return ulang(r);
+        if (r.jenis === 'SIBUK' || (r.jenis === 'SISTEM' && ke === 1 && (amanDiulang || nomor))) return ulang(r);
         if (r.jenis === 'SESI' && (kunciLink || (kec && !kec.lihat)) && !sudahMasukLagi) {
           sudahMasukLagi = true;
           return masukUlang().then(function (d) {
@@ -108,12 +110,16 @@ function panggil(fungsi, isi, amanDiulang) {
         }
         gagal(r);
       }, function () {
-        const galat = { jenis: 'JARINGAN', pesan: 'Sinyal terganggu. Coba lagi.' };
-        amanDiulang ? ulang(galat) : gagal(galat);
+        const galat = { jenis: 'JARINGAN', pesan: sebabPutus() + ' Coba lagi.' };
+        amanDiulang || nomor ? ulang(galat) : gagal(galat);
       });
     })();
   });
 }
+
+/** HP tidak tersambung berbeda dengan server yang lambat, jadi pesannya dibedakan. */
+function sebabPutus() { return navigator.onLine === false ? 'HP sedang tidak tersambung internet.' : 'Server sedang lambat menjawab.'; }
+function nomorAcak() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
 
 function masukUlang() {
   return kec ? panggil('masukKecamatan', [kec.kunci], true) : panggil('masukLink', [kunciLink], true);
@@ -223,7 +229,7 @@ function kirimLalu(fungsi, isi, sekaliSaja) {
   if (kec) kec.segar = 0;
   // Yang tidak bergantung pada jawaban tertunda langsung dikirim, supaya tidak ikut gagal karena jawaban lama yang ditolak.
   const dulu = LANGSUNG.test(fungsi) ? siap : kec ? kirim().catch(function (g) { if (!ditolak(g)) throw g; }) : kirim();
-  return dulu.then(function () { return panggil(fungsi, [token].concat(isi), !sekaliSaja); });
+  return dulu.then(function () { return panggil(fungsi, [token].concat(isi), !sekaliSaja, sekaliSaja && fungsi !== 'ubahAkunUtama' ? nomorAcak() : ''); });
 }
 el('pesan').addEventListener('click', function () { if (el('pesan-ulang').hidden) pesan(''); });
 el('pesan-ulang').addEventListener('click', function () { pesan('Menyimpan…', false, true); kirimLatar(); });
@@ -2604,7 +2610,7 @@ function isianPilih(label, kosong, pilihan, nilai) {
   l.pilih = s;
   return l;
 }
-/** Perubahan dari admin kabupaten. Server mengembalikan data terbaru seluruhnya. Tidak diulang otomatis. */
+/** Perubahan dari admin kabupaten. Server mengembalikan data terbaru seluruhnya. */
 function ubahKab(tbl, fungsi, isi, ke, teks, sesudah) {
   aksi(tbl, function () {
     return kirimLalu(fungsi, isi, true).then(function (d) {
@@ -2615,7 +2621,7 @@ function ubahKab(tbl, fungsi, isi, ke, teks, sesudah) {
       pesan(teks);
     }, function (g) {
       if (g.jenis !== 'JARINGAN') throw g;
-      throw { pesan: 'Sinyal terganggu. Mohon buka Beranda dulu dan periksa, mungkin perubahannya sudah tersimpan.' };
+      throw { pesan: sebabPutus() + ' Mohon buka Beranda dulu dan periksa, mungkin perubahannya sudah tersimpan.' };
     });
   });
 }
@@ -2757,7 +2763,7 @@ function muatPenyusun() {
     const s = buat('script');
     s.src = 'unduhan.js';
     s.onload = function () { selesai(window.UNDUHAN); };
-    s.onerror = function () { skripUnduhan = null; s.remove(); gagal({ jenis: 'JARINGAN', pesan: 'Sinyal terganggu. Coba lagi.' }); };
+    s.onerror = function () { skripUnduhan = null; s.remove(); gagal({ jenis: 'JARINGAN', pesan: sebabPutus() + ' Coba lagi.' }); };
     document.head.append(s);
   });
 }
@@ -3043,7 +3049,7 @@ function kabAkun() {
         pesan('Akun Anda sudah diperbarui.');
       }, function (g) {
         if (g.jenis !== 'JARINGAN') throw g;
-        throw { pesan: 'Sinyal terganggu. Perubahannya mungkin sudah tersimpan. Bila diminta masuk lagi, pakai password yang baru.' };
+        throw { pesan: sebabPutus() + ' Perubahannya mungkin sudah tersimpan. Bila diminta masuk lagi, pakai password yang baru.' };
       });
     });
   });
@@ -3235,7 +3241,7 @@ function mulaiKecamatan() {
     terimaKec(d.data, cap);
   }).catch(function (g) {
     if (aksesHilang(g)) return;
-    kec.data ? pesan('Sinyal terganggu. Data yang tampil adalah data terakhir.', true) : gagalMuat(g);
+    kec.data ? pesan(sebabPutus() + ' Data yang tampil adalah data terakhir.', true) : gagalMuat(g);
   });
   siap.then(function () { if (token && Object.keys(tertunda).length) kirimLatar(); });
 }
@@ -3366,7 +3372,7 @@ el('muat-ulang').addEventListener('click', function () {
 });
 el('nanti').addEventListener('click', function () { el('pembaruan').hidden = true; });
 setTimeout(function () {
-  if (!el('layar-memuat').hidden && !document.querySelector('.garis-muat').hidden) el('memuat-teks').textContent = 'Sinyal sedang lambat. Mohon tunggu…';
+  if (!el('layar-memuat').hidden && !document.querySelector('.garis-muat').hidden) el('memuat-teks').textContent = 'Masih memuat data. Mohon tunggu…';
 }, 6000);
 if (kec) mulaiKecamatan(); else if (location.hash === '#admin') { history.replaceState(null, '', location.pathname); keMasuk(); masukAdmin(); } else if (kunciLink) mulaiDariLink(); else keMasuk();
 
@@ -3388,7 +3394,7 @@ function mulaiDariLink() {
     mintaNama();
   }).catch(function (g) {
     if (aksesHilang(g)) return;
-    unit.length ? pesan('Sinyal terganggu. Jawaban dikirim saat sinyal kembali.', true) : gagalMuat(g);
+    unit.length ? pesan(sebabPutus() + ' Jawaban disimpan di HP dan dikirim lagi nanti.', true) : gagalMuat(g);
   });
   siap.then(function () { if (token && Object.keys(tertunda).length) kirimLatar(); });
 }
