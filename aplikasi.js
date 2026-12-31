@@ -2664,24 +2664,32 @@ function catatanKab(u) {
 }
 function aturUnitKab(u) {
   const isi = [];
-  isi.push(berikon(tombol('Ubah no unit atau kecamatan', '', function () { pergi({ layar: 'k-ubah', unit: u.id }); }), 'ubah'));
+  isi.push(berikon(tombol('Ubah nama, kampung, atau no unit', '', function () { pergi({ layar: 'k-ubah', unit: u.id }); }), 'ubah'));
   if (!u.cabang) isi.push(berikon(tombol('Gabungkan karena tercatat dua kali', '', function () { pergi({ layar: 'k-gabung', unit: u.id }); }), 'gabung'));
   if (adaIsian(u)) isi.push(hapusIsian(u));
   return isi;
 }
 function kabUbah() {
   const u = kini(), depan = { layar: 'k-unit', unit: u.id };
-  const no = isianTeks('No unit', u.no_unit, 10), simpan = tombol('Simpan', 'utama');
+  const nama = isianTeks('Nama tempat mengaji', u.nama, 100), no = isianTeks('No unit', u.no_unit, 10), simpan = tombol('Simpan', 'utama');
+  const kampung = isianPilih('Kampung', u.kampung || 'Pilih kampung', pilihanKampung(u.kecamatan), u.kodeKampung);
   const kc = !u.cabang && isianPilih('Kecamatan', 'Pilih kecamatan', daftarKecamatan(), u.kecamatan);
   const cabang = kec.data.unit.filter(function (x) { return x.cabang && x.induk === u.id; }).length;
+  if (kc) kc.pilih.addEventListener('change', function () {
+    isiPilihan(kampung.pilih, kc.nilai() === u.kecamatan && u.kampung || 'Pilih kampung', pilihanKampung(kc.nilai()));
+    kampung.segarkan();
+  });
   const tutup = tombol('Nonaktifkan tempat mengaji ini', 'bahaya', function () {
     yakin('Nonaktifkan ' + namaUnit(u) + (cabang ? ' dan ' + cabang + ' cabangnya' : '') + '? Ustadz/ah di sini tidak dihitung lagi, dan HP operatornya keluar. Bisa diaktifkan kembali dari Beranda.', 'Ya, nonaktifkan', function () {
       ubahKab(tutup, 'ubahUnit', [u.id, { aktif: false }], { layar: 'k-daftar' }, 'Tempat mengaji sudah dinonaktifkan.');
     }, true);
   });
-  pasang([buat('h2', '', 'Ubah no unit atau kecamatan'), kartu(namaUnit(u), u.kampung), no, kc,
+  pasang([buat('h2', '', 'Ubah nama, kampung, atau no unit'), kartu(namaUnit(u), u.kampung), nama, kc, kampung, no,
     buat('p', 'bantuan', u.cabang ? 'Kecamatan cabang mengikuti induknya.' : 'Bila kecamatannya diganti, kampungnya perlu dipilih ulang.'), tutup], [simpan], function () {
     const baru = { no_unit: no.nilai() };
+    if (!nama.nilai()) return salahIsi('Tulis nama tempat mengajinya dulu.');
+    if (nama.nilai() !== u.nama) baru.nama = nama.nilai();
+    if (kampung.nilai() && kampung.nilai() !== u.kodeKampung) baru.kode = kampung.nilai();
     if (kc) {
       if (!kc.nilai()) return salahIsi('Pilih kecamatannya dulu.');
       baru.kecamatan = kc.nilai();
