@@ -412,7 +412,7 @@ function gambar(ke) {
   el('bar-kembali').hidden = !mundur(ke);
   ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, nama: gambarNama, 'k-nama': gambarNama, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, kegiatan: gambarKegiatan, 'kegiatan-lihat': gambarKegiatanLihat, 'kegiatan-isi': gambarKegiatanIsi, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
-    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan, 'k-unduhan': kabUnduhan,
+    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan, 'k-usulan-unit': kabUsulanUnit, 'k-setuju-unit': kabSetujuUnit, 'k-unduhan': kabUnduhan,
     'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-akun': kabAkun, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
   arah = '';
   tampil('layar-isi');
@@ -429,7 +429,7 @@ function tampil(id) {
   el('bar').hidden = !isi || !!tab;
   if (!isi || tab) el('bar-maju').hidden = true;
   el('aplikasi').className = 'aplikasi' + (tab ? ' bertab' : '') + (id === 'layar-masuk' ? ' gerbang' : '') +
-    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan|k-usulan|kegiatan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
+    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan|k-usulan|k-usulan-unit|kegiatan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
   if (tab) {
     gambarNav(tab);
     isiKop(/^(beranda|k-awal)$/.test(posisi.layar));
@@ -505,7 +505,8 @@ function mundur(ke) {
   if (ke.layar === 'k-akun') return { layar: 'k-isi-kab', kunci: ke.kunci };
   if (ke.layar === 'k-isi-kab') return { layar: 'k-kabupaten' };
   if (ke.layar === 'k-isi-admin') return { layar: 'k-admin' };
-  if (ke.layar === 'k-setuju') return { layar: 'k-usulan' };
+  if (ke.layar === 'k-setuju-unit') return { layar: 'k-usulan-unit' };
+  if (/^k-(setuju|usulan-unit)$/.test(ke.layar)) return { layar: 'k-usulan' };
   if (ke.layar === 'k-unit') return kec.asal || { layar: 'k-daftar' };
   if (/^k-/.test(ke.layar)) return null;
   if (ke.layar === 'akun') return null;
@@ -2238,7 +2239,7 @@ function perluDiperiksa() {
   return {
     pendaftar: d.unit.filter(function (u) { return d.akses[u.id] && d.akses[u.id].baru; }),
     usulan: d.usulan.filter(function (x) { return baru(x) && !x.didaftar; }), koreksi: d.koreksi.filter(baru),
-    unit: kab() ? (d.usulanUnit || []).filter(function (x) { return x.status === 'BARU'; }) : [],
+    unit: kab() ? (d.usulanUnit || []).filter(function (x) { return x.status === 'BARU' && !x.didaftar; }) : [],
     santri: kab() ? d.unit.filter(santriMenunggu) : [],
   };
 }
@@ -2500,21 +2501,18 @@ function kecPeriksa() {
   }, function (x) { return ['Hapus laporan kesalahan ' + namaUnit(unitKec(x.idTpa)) + '? Laporan ini hilang dari daftar. Data unit tidak berubah.', ['KOREKSI', x.idTpa, x.jenis, x.keterangan], function () {
     kec.data.koreksi = kec.data.koreksi.filter(function (y) { return y.idTpa !== x.idTpa || y.jenis !== x.jenis || y.keterangan !== x.keterangan; });
   }]; });
-  bagian('Usulan unit TPA baru', 'Dari supervisor. Bila disetujui, unitnya langsung masuk daftar.', cek.unit, function (x) {
-    const mirip = kec.data.unit.filter(function (u) { return u.kecamatan === x.kecamatan && polos(u.nama) === polos(x.nama); });
-    const putuskan = function (putusan, teks, kelas) {
-      const b = tombol(teks, kelas, function () {
-        const ya = putusan === 'DISETUJUI';
-        yakin(ya ? 'Setujui ' + x.nama + '? Unit ini masuk daftar Kecamatan ' + x.kecamatan + '.' : 'Tolak usulan ' + x.nama + '?', ya ? 'Ya, setujui' : 'Ya, tolak', function () {
-          ubahKab(b, 'putuskanUsulanUnit', [x.id, putusan], null, ya ? x.nama + ' sudah menjadi unit TPA.' : 'Usulan sudah ditolak.');
-        }, !ya);
-      }, x.nama);
-      return b;
-    };
+  bagian('Usulan unit TPA baru', 'Masukkan ke daftar usulan dulu. Keputusannya ada di Beranda, menu Usulan, lalu Usulan unit TPA.', cek.unit, function (x) {
+    const b = tombol('Masukkan ke daftar usulan', 'utama', function () {
+      aksi(b, function () {
+        return kirimLalu('daftarkanUsulanUnit', [x.id]).then(function () {
+          x.didaftar = true;
+          gambar(posisi);
+          pesan(x.nama + ' sudah masuk daftar usulan unit TPA.');
+        });
+      });
+    }, x.nama);
     return [gabung(buat('div'), [buat('p', '', x.nama), buat('p', 'ket', [x.kampung, 'Kecamatan ' + x.kecamatan, x.no_unit && 'Unit ' + x.no_unit].filter(Boolean).join(' · ')),
-      x.keterangan && buat('p', 'ket', x.keterangan), buat('p', 'ket', 'Diusulkan ' + tanggal(x.waktu)),
-      mirip.length > 0 && buat('p', 'ket kurang', 'Nama ini sudah ada di ' + mirip.map(function (u) { return u.kampung || 'kampung lain'; }).join(', ') + '. Mohon dipastikan.')]),
-    putuskan('DISETUJUI', 'Setujui', 'utama'), putuskan('DITOLAK', 'Tolak', 'bahaya')];
+      x.keterangan && buat('p', 'ket', x.keterangan), buat('p', 'ket', 'Diusulkan ' + tanggal(x.waktu))]), b];
   }, function (x) { return ['Hapus usulan unit ' + x.nama + '? Usulan ini hilang dari semua daftar, juga di HP supervisor.', ['USULAN_UNIT', x.id], function () { kec.data.usulanUnit = kec.data.usulanUnit.filter(function (y) { return y.id !== x.id; }); }]; });
   bagian('Jumlah santri di bawah ketentuan', 'Operator menyatakan jumlahnya memang benar. Setujui bila alasannya sesuai.', cek.santri, function (u) {
     const x = u.izin;
@@ -2549,7 +2547,7 @@ function kecUsul() {
   const isi = [ikon('unitbaru'), buat('h2', '', 'Usulkan unit TPA baru'), buat('p', 'bantuan', 'Untuk TKA, TPA, atau TQA di kecamatan ini yang belum tercatat. Usulan diperiksa admin kabupaten.'), nama, kampung, no, ket];
   if (daftarnya.length) {
     isi.push(buat('p', 'subjudul bagian', 'Usulan saya'), gabung(buat('ul'), daftarnya.map(function (x) {
-      const st = STATUS_USUL[x.status], batal = x.status === 'BARU' && tombol('Batalkan', '', function () {
+      const st = x.didaftar ? ['Masuk daftar', 'badge-warning'] : STATUS_USUL[x.status], batal = x.status === 'BARU' && !x.didaftar && tombol('Batalkan', '', function () {
         yakin('Batalkan usulan ' + x.nama + '?', 'Ya, batalkan', function () { ubahKab(batal, 'batalUsulanUnit', [x.id], null, 'Usulan sudah dibatalkan.'); });
       }, 'usulan ' + x.nama);
       return gabung(buat('li', 'lipat'), [gabung(buat('div'), [buat('p', '', x.nama), buat('p', 'ket', [x.kampung, tanggal(x.waktu)].join(' · '))]), buat('span', 'badge badge-soft ' + st[1], st[0]), batal]);
@@ -2606,7 +2604,7 @@ function kecRiwayat(ke) {
 
 // ---------- Admin kabupaten ----------
 /** Layar yang hanya ada untuk admin kabupaten. Haknya tetap diperiksa di server. */
-const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|usulan|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan|unduhan)$/;
+const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|usulan|usulan-unit|setuju-unit|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan|unduhan)$/;
 function kab() { return !!kec && !!kec.data && kec.data.kecamatan === 'KABUPATEN'; }
 function wilayahAdmin(k) { return k === 'KABUPATEN' ? 'Kabupaten Aceh Tengah' : 'Kecamatan ' + k; }
 function daftarKecamatan() { return kec.data.admin.map(function (a) { return [a.kecamatan, a.kecamatan]; }); }
@@ -2645,7 +2643,7 @@ function petakKab() {
     petak('tambah', 'sage', 'Tambah', 'Tempat baru', buka('k-tambah'), 'Tambah tempat mengaji'),
     petak('bulan', 'langit', 'Nonaktif', d.nonaktif.length + ' tempat', buka('k-nonaktif'), 'Tempat yang tidak aktif'),
     d.salinan && petak('arsip', 'lila', 'Salinan', d.salinan.terakhir ? tanggal(d.salinan.terakhir).replace(/ \d{4}$/, '') : 'Belum ada', buka('k-salinan'), 'Salinan data'),
-    petak('usulan', 'mint', 'Usulan', daftarUsulan().length + ' nama', buka('k-usulan'), 'Daftar usulan ustadz/ah'),
+    petak('usulan', 'mint', 'Usulan', daftarUsulan().length + ' nama' + (daftarUsulanUnit().length ? ', ' + daftarUsulanUnit().length + ' unit' : ''), buka('k-usulan'), 'Daftar usulan ustadz/ah dan unit TPA'),
     adminUtama() && petak('unduhan', 'persik', 'Unduhan', 'Data dan foto', buka('k-unduhan'), 'Unduhan data')].filter(Boolean);
 }
 function berandaKab() {
@@ -2972,9 +2970,41 @@ function kabUnduhan(ke) {
     kartuPenyesuaian(kabar),
     buat('p', 'bantuan', 'Semua kecamatan bisa memakan beberapa menit dan kuota internet. Sebaiknya memakai WiFi atau laptop.')], []);
 }
+/** Usulan unit TPA yang sudah masuk daftar. Datanya sudah ada di HP, jadi tidak ada permintaan tambahan ke server. */
+function daftarUsulanUnit() { return (kec.data.usulanUnit || []).filter(function (x) { return x.status === 'BARU' && x.didaftar; }); }
+function kabUsulanUnit() {
+  const tunggu = perluDiperiksa().unit.length, isi = [buat('h2', '', 'Usulan unit TPA'), buat('p', 'bantuan', 'Bahan musyawarah. Tekan namanya untuk melihat rincian dan memutuskan.')];
+  const semua = daftarUsulanUnit().sort(function (a, b) { return a.kecamatan.localeCompare(b.kecamatan) || urutNama(a, b); });
+  if (tunggu) isi.push(gabung(buat('ul'), [baris('centang', tunggu + ' usulan belum dimasukkan', 'Buka menu Periksa', function () { pergi({ layar: 'k-periksa' }); }, 'kurang')]));
+  isi.push(semua.length ? gabung(buat('ul'), semua.map(function (x) {
+    return baris('unitbaru', x.nama, x.kampung + ', ' + x.kecamatan + ' · ' + tanggal(x.waktu), function () { pergi({ layar: 'k-setuju-unit', usulan: x.id }); });
+  })) : kosongan('unitbaru', 'Belum ada unit di daftar ini. Masukkan dari menu Periksa.'));
+  pasang(isi, []);
+}
+/** Rincian satu usulan unit TPA. */
+function kabSetujuUnit(ke) {
+  const x = daftarUsulanUnit().find(function (y) { return y.id === ke.usulan; }), daftar = { layar: 'k-usulan-unit' };
+  if (!x) return pasang([buat('h2', '', 'Usulan ini sudah diputuskan')], []);
+  const mirip = kec.data.unit.filter(function (u) { return u.kecamatan === x.kecamatan && polos(u.nama) === polos(x.nama); });
+  const sekampung = kec.data.unit.filter(function (u) { return u.kodeKampung === x.kode; });
+  const ya = tombol('Setujui', 'utama'), tolak = tombol('Tolak', 'bahaya', function () {
+    yakin('Tolak usulan ' + x.nama + '?', 'Ya, tolak', function () { ubahKab(tolak, 'putuskanUsulanUnit', [x.id, 'DITOLAK'], daftar, 'Usulan sudah ditolak.'); }, true);
+  });
+  pasang([buat('h2', '', 'Rincian usulan unit'), kartu(x.nama, x.kampung + ', Kecamatan ' + x.kecamatan),
+    gabung(buat('dl', 'rinci'), [['No unit', x.no_unit || 'Belum ada'], ['Keterangan', x.keterangan], ['Diusulkan', tanggal(x.waktu)],
+      ['Unit di kampung ini', sekampung.length ? sekampung.map(namaUnit).join(', ') : 'Belum ada'],
+      ['Perhatian', mirip.length && 'Nama ini sudah ada di ' + mirip.map(function (u) { return u.kampung || 'kampung lain'; }).join(', ') + '. Mohon dipastikan.', 'kurang']]
+      .filter(function (p) { return p[1]; }).reduce(function (a, p) { return a.concat(buat('dt', '', p[0]), buat('dd', p[2] || '', p[1])); }, [])),
+    buat('p', 'bantuan', 'Bila disetujui, unitnya langsung masuk daftar. Jumlah ustadz/ah tidak berubah.'), tolak], [ya], function () {
+    yakin('Setujui ' + x.nama + '? Unit ini masuk daftar Kecamatan ' + x.kecamatan + '.', 'Ya, setujui', function () {
+      ubahKab(ya, 'putuskanUsulanUnit', [x.id, 'DISETUJUI'], daftar, x.nama + ' sudah menjadi unit TPA.');
+    });
+  });
+}
 function kabUsulan(ke) {
   const semua = daftarUsulan(), kuota = kec.data.kosong.length, tunggu = perluDiperiksa().usulan.length;
   const isi = [buat('h2', '', 'Daftar usulan ustadz/ah'), buat('p', 'bantuan', 'Bahan musyawarah. Tekan namanya untuk melihat rincian dan memutuskan.')];
+  isi.splice(1, 0, gabung(buat('ul'), [baris('unitbaru', 'Usulan unit TPA', daftarUsulanUnit().length ? daftarUsulanUnit().length + ' unit di daftar' : 'Belum ada', function () { pergi({ layar: 'k-usulan-unit' }); })]));
   if (tunggu) isi.push(gabung(buat('ul'), [baris('centang', tunggu + ' usulan belum dimasukkan', 'Buka menu Periksa', function () { pergi({ layar: 'k-periksa' }); }, 'kurang')]));
   if (!semua.length) return pasang(isi.concat(kosongan('orang', 'Belum ada nama di daftar ini. Masukkan dari menu Periksa.')), []);
   const kc = isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan), ul = buat('ul'), hasil = buat('div'), ringkas = buat('p', 'bantuan');
