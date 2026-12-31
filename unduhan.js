@@ -7,11 +7,12 @@
   'use strict';
   const HIJAU = [15, 92, 70], EMAS = [201, 162, 75], GELAP = [31, 45, 39], REDUP = [95, 111, 104], MUDA = [238, 246, 242], GARIS = [183, 203, 194];
   const FOTO = { lebar: 480, tinggi: 360 };
-  const JUDUL = { ustadz: 'DATA USTADZ/AH TKA, TPA, DAN TQA', masjid: 'DATA MASJID, MENASAH, DAN MUSHALLA' };
+  const JUDUL = { ustadz: 'DATA USTADZ/AH TKA, TPA, DAN TQA', masjid: 'DATA MASJID, MENASAH, DAN MUSHALLA', penyesuaian: 'LAPORAN PERUBAHAN DATA USTADZ/AH' };
   const LEMBAGA = 'LPPTKA BKPRMI KABUPATEN ACEH TENGAH';
   function jumlahkan(d, f) { return d.reduce(function (a, x) { return a + f(x); }, 0); }
   function angka(n) { return n.toLocaleString('id-ID'); }
   function ringkas(jenis, isi) {
+    if (jenis === 'penyesuaian') return isi.keterangan;
     const semua = isi.kelompok.reduce(function (a, k) { return a.concat(k.baris); }, []);
     return jenis === 'ustadz'
       ? angka(jumlahkan(semua, function (u) { return u.ustadz.length; })) + ' ustadz/ah di ' + angka(semua.length) + ' tempat mengaji'
@@ -132,12 +133,78 @@
       p.kotak(x, yy, w, h, [243, 245, 244], GARIS);
       p.teks('Belum ada foto', x + w / 2, yy + h / 2 + 3, 8.5, false, REDUP, 'tengah');
     };
+    /** Ringkasan per kecamatan, hal yang perlu diputuskan, lalu rincian tiap unit. */
+    const isiPenyesuaian = function (d, selesai) {
+      const paragraf = function (teks, x, ukuran, tebal, warna, lebar, jarak) {
+        pecah(teks, ukuran, tebal, lebar).forEach(function (t) { muat(jarak); p.teks(t, x, y + ukuran, ukuran, tebal, warna); y += jarak; });
+      };
+      const kolom = [['KECAMATAN', 0], ['Sebelum', 160], ['Tanda terima', 226], ['Sesudah', 280], ['Tulisan', 330], ['Masuk', 376], ['Keluar', 424], ['Pindah', 470], ['Tetap*', 515]];
+      const kunci = ['sebelum', 'tandaTerima', 'sesudah', 'ejaan', 'masuk', 'keluar', 'pindah', 'dipertahankan'];
+      const barisAngka = function (nama, nilai, tebal, latar) {
+        if (latar) p.kotak(KIRI, y, LEBARNYA, 16, latar);
+        p.teks(nama, KIRI + 8, y + 11.500, 9, tebal, GELAP);
+        nilai.forEach(function (v, i) { p.teks(String(v), KIRI + kolom[i + 1][1], y + 11.500, 9, tebal || i === 2, i === 2 ? HIJAU : GELAP, 'kanan'); });
+        y += 16;
+      };
+      p.kotak(KIRI, y, LEBARNYA, 20, HIJAU);
+      kolom.forEach(function (k, i) { p.teks(k[0], KIRI + (i ? k[1] : 8), y + 13.500, 8, true, [255, 255, 255], i ? 'kanan' : ''); });
+      y += 20;
+      d.ringkas.forEach(function (r, i) { barisAngka(r.kecamatan, kunci.map(function (k) { return r[k]; }), false, i % 2 ? MUDA : null); });
+      barisAngka('JUMLAH', kunci.map(function (k) { return angka(jumlahkan(d.ringkas, function (r) { return r[k]; })); }), true, [246, 236, 214]);
+      y += 6;
+      ['Masuk: ada di tanda terima, sebelumnya belum ada di aplikasi. Keluar: ada di aplikasi, tetapi tidak ada di tanda terima.',
+        'Pindah: orangnya sama, unitnya berbeda. Tulisan: ejaan atau gelar disamakan dengan tanda terima.',
+        '*Tetap: isian operator yang lebih baru dipertahankan. Rinciannya ada di bagian "Yang perlu diperhatikan".',
+        'Yang tidak diubah: profil unit, jumlah santri, foto, jam belajar, operator, data masjid, dan laporan triwulan.'].forEach(function (t) { paragraf(t, KIRI, 8.5, false, REDUP, LEBARNYA, 12); });
+      y += 10;
+      if (d.perhatian.length) {
+        muat(70);
+        pita('YANG PERLU DIPERHATIKAN', d.perhatian.length + ' catatan');
+        let jenisnya = '';
+        d.perhatian.forEach(function (x) {
+          const t = pecah(x.teks, 8.5, false, LEBARNYA - 24);
+          muat(t.length * 11 + 16 + (x.jenis !== jenisnya ? 20 : 0));
+          if (x.jenis !== jenisnya) { p.teks(x.jenis, KIRI + 2, y + 11, 10, true, HIJAU); y += 18; jenisnya = x.jenis; }
+          p.kotak(KIRI + 4, y + 4, 3, 3, EMAS);
+          p.teks(pecah(x.unit + ' - Kecamatan ' + x.kecamatan, 9, true, LEBARNYA - 24, 1)[0], KIRI + 14, y + 9, 9, true, GELAP);
+          y += 12;
+          t.forEach(function (s) { p.teks(s, KIRI + 14, y + 8.500, 8.5, false, GELAP); y += 11; });
+          y += 5;
+        });
+        y += 8;
+      }
+      const bagian = [['masuk', 'Masuk'], ['keluar', 'Keluar'], ['datang', 'Pindah ke sini'], ['pindah', 'Pindah dari sini'], ['ejaan', 'Tulisan'], ['dipertahankan', 'Tetap']];
+      d.ringkas.forEach(function (r) {
+        const unit = d.unit.filter(function (u) { return u.kecamatan === r.kecamatan; });
+        unit.forEach(function (u, i) {
+          const isinya = bagian.filter(function (b) { return u[b[0]].length; }).map(function (b) {
+            return [b[1], pecah(u[b[0]].map(function (v) { return Array.isArray(v) ? v[0] + ' menjadi ' + v[1] : v; }).join('; '), 8.5, false, LEBARNYA - 96)];
+          });
+          const tinggi = 20 + jumlahkan(isinya, function (b) { return b[1].length * 11 + 1; }) + 5;
+          muat(tinggi + (i ? 0 : 29));
+          if (!i) pita('KECAMATAN ' + r.kecamatan.toUpperCase(), r.sebelum + ' menjadi ' + r.sesudah + ' ustadz/ah, ' + unit.length + ' unit berubah');
+          p.kotak(KIRI, y, LEBARNYA, tinggi, [255, 255, 255], GARIS);
+          p.teks(pecah(u.nama + (u.kampung ? ', ' + u.kampung : '') + (u.no ? ' (Unit ' + u.no + ')' : '') + (u.baru ? ' - UNIT BARU' : ''), 9.5, true, LEBARNYA - 130, 1)[0], KIRI + 8, y + 13, 9.5, true, HIJAU);
+          p.teks(u.sebelum + ' menjadi ' + u.sesudah + ' orang', KIRI + LEBARNYA - 8, y + 13, 8.5, true, GELAP, 'kanan');
+          let yy = y + 26;
+          isinya.forEach(function (b) {
+            p.teks(b[0], KIRI + 8, yy, 8.5, false, REDUP);
+            b[1].forEach(function (t) { p.teks(t, KIRI + 88, yy, 8.5, false, GELAP); yy += 11; });
+            yy += 1;
+          });
+          y += tinggi + 5;
+        });
+        y += 6;
+      });
+      muat(30);
+      paragraf((selesai ? 'Salinan seluruh data sebelum perubahan tersimpan di Google Drive lembaga.' : 'Ini masih rencana. Belum ada data yang diubah.') + ' Sumber: ' + d.sumber + '.', KIRI, 8.5, false, REDUP, LEBARNYA, 12);
+    };
     halamanBaru();
     isi.logo.forEach(function (g, i) { const w = 58 * g.lebar / g.tinggi; p.gambar(g, i ? p.L - KIRI - w : KIRI, 24, w, 58); });
     p.teks(LEMBAGA, p.L / 2, 40, 11, true, HIJAU, 'tengah');
     p.teks(JUDUL[jenis], p.L / 2, 58, 13.5, true, HIJAU, 'tengah');
     p.teks('PROVINSI ACEH  |  KABUPATEN ACEH TENGAH  |  ' + isi.wilayah.toUpperCase(), p.L / 2, 73, 8.5, true, GELAP, 'tengah');
-    p.teks(ringkas(jenis, isi) + '. Keadaan per ' + isi.tanggal + '.', p.L / 2, 86, 8.5, false, REDUP, 'tengah');
+    p.teks(ringkas(jenis, isi) + (jenis === 'penyesuaian' ? '' : '. Keadaan per ' + isi.tanggal + '.'), p.L / 2, 86, 8.5, false, REDUP, 'tengah');
     p.kotak(KIRI, 95, LEBARNYA, 1.6, EMAS);
     y = 108;
     const pita = function (teks, kanan) {
@@ -146,6 +213,7 @@
       p.teks(kanan, KIRI + LEBARNYA - 9, y + 14.500, 8.5, false, [255, 255, 255], 'kanan');
       y += 29;
     };
+    if (jenis === 'penyesuaian') isiPenyesuaian(isi.laporan, isi.selesai);
     isi.kelompok.forEach(function (k) {
       if (jenis === 'ustadz') {
         k.baris.forEach(function (u, i) {

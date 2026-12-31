@@ -2834,6 +2834,50 @@ function kumpulkanFoto(jenis, perlu, tandanya, ukuran, maju) {
     return hasil;
   });
 }
+/** Penyesuaian ustadz/ah dengan tanda terima: rencananya dilihat dulu dalam PDF, baru diterapkan. */
+function kartuPenyesuaian(kabar) {
+  const hasil = buat('div', 'tumpuk'), jumlah = function (d, k) { return d.ringkas.reduce(function (a, r) { return a + r[k]; }, 0); };
+  const buatBerkas = function (r) {
+    return Promise.all([muatPenyusun(), logoUnduhan('logo-bkprmi'), logoUnduhan('logo-lpptka')]).then(function (f) {
+      const d = r.laporan, saat = r.selesai ? new Date(d.waktu) : Date.now();
+      const blob = f[0].susun('penyesuaian', 'pdf', {
+        wilayah: 'Semua kecamatan', tanggal: tanggal(saat), kelompok: [], foto: {}, logo: [f[1], f[2]], laporan: d, selesai: r.selesai,
+        keterangan: r.selesai ? 'Sudah diterapkan pada ' + tanggal(saat) + (d.oleh ? ' oleh ' + d.oleh : '') + '.' : 'RENCANA per ' + tanggal(saat) + '. Belum ada data yang diubah.',
+      });
+      return tautanBerkas(blob, (r.selesai ? 'Laporan Perubahan' : 'Rencana Perubahan') + ' Data Ustadz-ah.pdf', 'pdf');
+    });
+  };
+  const tampil = function (r) {
+    return buatBerkas(r).then(function (a) {
+      const d = r.laporan, terapkan = !r.selesai && berikon(tombol('Terapkan penyesuaian', 'utama', function () {
+        yakin('Terapkan penyesuaian sekarang? Daftar ustadz/ah disamakan dengan tanda terima: ' + jumlah(d, 'masuk') + ' masuk dan ' + jumlah(d, 'keluar') + ' keluar. Salinan seluruh data dibuat lebih dulu.', 'Ya, terapkan', function () {
+          aksi(terapkan, function () {
+            kabar('Membuat salinan data, lalu menyesuaikan. Mohon tunggu sampai dua menit.');
+            return kirimLalu('terapkanPenyesuaian', [r.sidik]).then(function (s) {
+              kec.segar = 0;
+              return tampil(s).then(function () { pesan('Penyesuaian berhasil. Laporannya bisa diunduh di bawah.'); });
+            }, function (g) {
+              if (g.jenis !== 'JARINGAN' && g.jenis !== 'SIBUK') throw g;
+              throw { pesan: 'Jawaban server belum sampai. Tunggu dua menit, lalu tekan "Lihat perubahan" untuk memeriksa apakah sudah diterapkan.' };
+            }).finally(function () { kabar(''); });
+          });
+        });
+      }), 'centang');
+      hasil.replaceChildren.apply(hasil, [buat('p', '', (r.selesai ? 'Sudah diterapkan. ' : 'Rencana: ') + jumlah(d, 'sebelum') + ' menjadi ' + jumlah(d, 'sesudah') + ' ustadz/ah. ' +
+        jumlah(d, 'masuk') + ' masuk, ' + jumlah(d, 'keluar') + ' keluar, ' + jumlah(d, 'pindah') + ' pindah, ' + jumlah(d, 'ejaan') + ' tulisan dibetulkan, ' + d.unitBaru + ' unit baru.'), a, terapkan].filter(Boolean));
+      return a;
+    });
+  };
+  const lihat = berikon(tombol('Lihat perubahan (PDF)', '', function () {
+    hasil.replaceChildren();
+    aksi(lihat, function () {
+      kabar('Membandingkan data dengan tanda terima. Mohon tunggu.');
+      return kirimLalu('siapkanPenyesuaian', []).then(tampil).then(function (a) { a.click(); }).finally(function () { kabar(''); });
+    });
+  }), 'unduh');
+  return gabung(buat('div', 'kartu'), [buat('p', 'nilai', 'Penyesuaian dengan tanda terima'),
+    buat('p', 'bantuan', 'Honorarium Juli sampai September 2026. Lihat dulu perubahannya, baru diterapkan.'), gabung(buat('div', 'tumpuk'), [lihat]), hasil]);
+}
 function kabUnduhan(ke) {
   if (!adminUtama()) return pasang([buat('h2', '', 'Halaman ini khusus admin utama')], []);
   const kc = isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan), hasil = buat('div'), maju = buat('p', 'lama');
@@ -2887,6 +2931,7 @@ function kabUnduhan(ke) {
   });
   pasang([buat('h2', '', 'Unduhan data'), buat('p', 'bantuan', 'Khusus admin utama. Setiap tempat memuat satu foto dokumentasi.'), kc, maju, hasil,
     bagian('ustadz', 'Data ustadz/ah', 'Per tempat mengaji, dengan foto pembelajaran', 'ustadz'), bagian('masjid-kecil', 'Data masjid', 'Per kampung, dengan foto masjid', 'masjid'),
+    kartuPenyesuaian(kabar),
     buat('p', 'bantuan', 'Semua kecamatan bisa memakan beberapa menit dan kuota internet. Sebaiknya memakai WiFi atau laptop.')], []);
 }
 function kabUsulan(ke) {
