@@ -66,9 +66,11 @@ let token = '', daftar = [], unit = [], idUnit = '', sibuk = false, posisi = {};
 
 // ---------- Hubungan ke server ----------
 /** Satu permintaan ke Apps Script. text/plain dipakai supaya browser tidak mengirim permintaan izin tambahan. */
-function kirimPermintaan(fungsi, isi, nomor) {
+/** Google kadang menggantung satu permintaan. Yang hanya membaca atau masuk lebih cepat dicoba ulang daripada ditunggu. */
+const CEPAT = /^(daftarTpa|siapkanMasuk|masukLink|masukKecamatan|masukNomor|masukAdmin|dataKecamatan)$/;
+function kirimPermintaan(fungsi, isi, nomor, ke) {
   const batas = new AbortController();
-  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|siapkanUnduhanData|ambilFotoData|buatSalinanSekarang|siapkanPenyesuaian|salinanPenyesuaian|terapkanPenyesuaian)$/.test(fungsi) ? 120000 : 35000);
+  const waktu = setTimeout(function () { batas.abort(); }, /^(simpanFoto|simpanFotoMasjid|simpanFotoKegiatan|siapkanLaporan|unduhLaporan|siapkanUsulan|unduhUsulan|siapkanRiwayat|unduhRiwayat|siapkanMasjid|unduhMasjid|siapkanUnduhanData|ambilFotoData|buatSalinanSekarang|siapkanPenyesuaian|salinanPenyesuaian|terapkanPenyesuaian)$/.test(fungsi) ? 120000 : CEPAT.test(fungsi) && ke < 3 ? 15000 : 35000);
   return fetch(ALAMAT_API, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -98,7 +100,7 @@ function panggil(fungsi, isi, amanDiulang, nomor) {
         // Yang pertama cepat, karena biasanya hanya tersendat sesaat.
         setTimeout(coba, [500, 2500, 5000][ke - 1] + Math.random() * 1000);
       };
-      kirimPermintaan(fungsi, isi, nomor).then(function (r) {
+      kirimPermintaan(fungsi, isi, nomor, ke).then(function (r) {
         if (r.ok) return selesai(r.data);
         if (r.jenis === 'SIBUK' || (r.jenis === 'SISTEM' && ke === 1 && (amanDiulang || nomor))) return ulang(r);
         if (r.jenis === 'SESI' && (kunciLink || (kec && !kec.lihat)) && !sudahMasukLagi) {
@@ -634,6 +636,7 @@ function muatDaftar() {
   memuatDaftar = true;
   const lama = uraikan(simpananDaftar.ambil());
   if (lama) pasangDaftar(lama);
+  hangatkan();
   panggil('daftarTpa', [], true).then(function (d) {
     memuatDaftar = false;
     const teks = JSON.stringify(d);
@@ -644,6 +647,13 @@ function muatDaftar() {
     memuatDaftar = false;
     if (!lama && posisi.layar === 'operator') gagalMuat(g);
   });
+}
+/** Server menyiapkan datanya selama orangnya masih mengetik, jadi tombol Masuk terasa cepat. Gagal pun tidak apa-apa. */
+let sudahHangat = 0;
+function hangatkan() {
+  if (Date.now() - sudahHangat < 600000) return;
+  sudahHangat = Date.now();
+  kirimPermintaan('siapkanMasuk', [], '', 1).catch(function () {});
 }
 function pasangDaftar(d) {
   daftar = d;
@@ -3332,6 +3342,7 @@ function isianSandi(teks, isiOtomatis) {
 }
 /** Admin kecamatan cukup masuk sekali. Sesudah itu HP diingat. */
 function masukAdmin(peran) {
+  hangatkan();
   const judul = peran === 'kecamatan' ? 'Masuk supervisor' : peran ? 'Masuk admin ' + peran : 'Masuk admin';
   const hp = isianTeks('Nomor HP', '', 20), iHp = hp.querySelector('input'), ya = tombol('Lanjut', 'utama');
   iHp.type = 'tel';
