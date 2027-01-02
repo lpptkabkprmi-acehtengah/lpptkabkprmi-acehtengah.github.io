@@ -412,7 +412,7 @@ function gambar(ke) {
   el('bar-kembali').hidden = !mundur(ke);
   ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, nama: gambarNama, 'k-nama': gambarNama, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, kegiatan: gambarKegiatan, 'kegiatan-lihat': gambarKegiatanLihat, 'kegiatan-isi': gambarKegiatanIsi, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
-    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan, 'k-usulan-unit': kabUsulanUnit, 'k-setuju-unit': kabSetujuUnit, 'k-unduhan': kabUnduhan, 'k-honor': kabHonor,
+    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan, 'k-usulan-unit': kabUsulanUnit, 'k-setuju-unit': kabSetujuUnit, 'k-unduhan': kabUnduhan, 'k-honor': kabHonor, 'k-rekap': kabRekap,
     'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-akun': kabAkun, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
   arah = '';
   tampil('layar-isi');
@@ -429,7 +429,7 @@ function tampil(id) {
   el('bar').hidden = !isi || !!tab;
   if (!isi || tab) el('bar-maju').hidden = true;
   el('aplikasi').className = 'aplikasi' + (tab ? ' bertab' : '') + (id === 'layar-masuk' ? ' gerbang' : '') +
-    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan|k-usulan|k-usulan-unit|kegiatan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
+    (isi && /^(ringkas|k-awal|k-daftar|k-periksa|k-riwayat|k-admin|k-kabupaten|k-nonaktif|k-masjid|k-laporan|k-usulan|k-usulan-unit|k-rekap|kegiatan)$/.test(posisi.layar) ? ' lebar' : '') + (isi && /^(beranda|k-awal)$/.test(posisi.layar) ? ' depan lebar' : '');
   if (tab) {
     gambarNav(tab);
     isiKop(/^(beranda|k-awal)$/.test(posisi.layar));
@@ -505,6 +505,7 @@ function mundur(ke) {
   if (ke.layar === 'k-akun') return { layar: 'k-isi-kab', kunci: ke.kunci };
   if (ke.layar === 'k-isi-kab') return { layar: 'k-kabupaten' };
   if (ke.layar === 'k-isi-admin') return { layar: 'k-admin' };
+  if (ke.layar === 'k-rekap') return ke.turun ? { layar: 'k-rekap' } : { layar: 'k-awal' };
   if (ke.layar === 'k-setuju-unit') return { layar: 'k-usulan-unit' };
   if (/^k-(setuju|usulan-unit)$/.test(ke.layar)) return { layar: 'k-usulan' };
   if (ke.layar === 'k-unit') return kec.asal || { layar: 'k-daftar' };
@@ -2653,7 +2654,8 @@ function ubahKab(tbl, fungsi, isi, ke, teks, sesudah) {
 /** Bagian beranda yang hanya dilihat admin kabupaten. */
 function petakKab() {
   const d = kec.data, buka = function (layar) { return function () { pergi({ layar: layar }); }; };
-  return [petak('ustadz', 'lila', 'Supervisor', d.admin.filter(function (x) { return x.hp; }).length + ' dari ' + d.admin.length, buka('k-admin'), 'Supervisor kecamatan'),
+  return [petak('rekap', 'mint', 'Rekap data', 'Jumlah', buka('k-rekap'), 'Rekap jumlah ustadz/ah dan santri'),
+    petak('ustadz', 'lila', 'Supervisor', d.admin.filter(function (x) { return x.hp; }).length + ' dari ' + d.admin.length, buka('k-admin'), 'Supervisor kecamatan'),
     d.adminKab && petak('perisai', 'langit', 'Admin', d.adminKab.length + ' orang', buka('k-kabupaten'), 'Admin kabupaten'),
     petak('pena', 'persik', 'Pejabat', 'Tanda tangan', buka('k-pejabat'), 'Pejabat penanda tangan'),
     petak('tambah', 'sage', 'Tambah', 'Tempat baru', buka('k-tambah'), 'Tambah tempat mengaji'),
@@ -3133,6 +3135,99 @@ function kabHonor(ke) {
     });
   });
 }
+// ---------- Rekap jumlah ustadz/ah dan santri (admin kabupaten) ----------
+/** Dihitung di HP ini dari data yang sudah dimuat. Semua angkanya boleh dijumlahkan antar kecamatan. */
+function hitungRekap(unit) {
+  const r = { tempat: 0, selesai: 0, sebagian: 0, kosong: 0, terisi: 0, ustadzL: 0, ustadzP: 0, ustadzX: 0, ustadz: 0, TKA: 0, TPA: 0, TQA: 0, santriL: 0, santriP: 0, santri: 0, ustadzSelesai: 0, ustadzBelum: 0, santriSelesai: 0, santriBelum: 0 };
+  unit.forEach(function (u) {
+    const status = statusUnit(u), orang = aktif(u), n = jumlahSantri(u.santri), bagian = status === 'selesai' ? 'Selesai' : 'Belum';
+    r.tempat++;
+    r[status]++;
+    if (Object.keys(u.santri || {}).length) r.terisi++;
+    orang.forEach(function (o) { r[o.jk === 'PA' ? 'ustadzL' : o.jk === 'PI' ? 'ustadzP' : 'ustadzX']++; });
+    JENIS.forEach(function (j) {
+      const s = (u.santri || {})[j[0]] || [0, 0];
+      r[j[0]] += s[0] + s[1];
+      r.santriL += s[0];
+      r.santriP += s[1];
+    });
+    r.ustadz += orang.length;
+    r.santri += n;
+    r['ustadz' + bagian] += orang.length;
+    r['santri' + bagian] += n;
+  });
+  return r;
+}
+/** Isi berkas: jumlah seluruhnya, per kecamatan, dan per tempat mengaji. */
+function isiRekap(kecamatan) {
+  // Tempat yang belum mengisi santri dibiarkan kosong, supaya tidak dikira santrinya memang nol.
+  const kosongkan = function (r) { return r.terisi ? r : Object.assign(r, { TKA: '', TPA: '', TQA: '', santriL: '', santriP: '', santri: '' }); };
+  const unit = kec.data.unit.filter(function (u) { return !kecamatan || u.kecamatan === kecamatan; });
+  return {
+    jumlah: hitungRekap(unit),
+    kecamatan: daftarKecamatan().filter(function (k) { return !kecamatan || k[0] === kecamatan; }).map(function (k) {
+      const u = unit.filter(function (x) { return x.kecamatan === k[0]; }).sort(urutNama);
+      return { nama: k[0], jumlah: hitungRekap(u), tempat: u.map(function (x) { return { nama: namaUnit(x), kampung: x.kampung, no: x.no_unit, status: STATUS[statusUnit(x)], jumlah: kosongkan(hitungRekap([x])) }; }) };
+    }),
+  };
+}
+function kabRekap(ke) {
+  const kc = isianPilih('Kecamatan', 'Semua kecamatan', daftarKecamatan(), ke.kecamatan), isi = buat('div', 'tumpuk'), hasil = buat('div');
+  const n = function (x) { return x.toLocaleString('id-ID'); }, orangSantri = function (r) { return n(r.ustadz) + ' ustadz/ah · ' + (r.tempat === 1 && !r.terisi ? 'santri belum diisi' : n(r.santri) + ' santri'); };
+  const tampil = function () {
+    const k = kc.nilai(), unit = kec.data.unit.filter(function (u) { return !k || u.kecamatan === k; }), r = hitungRekap(unit);
+    const rinci = [['Ustadz/ah laki-laki', r.ustadzL], ['Ustadz/ah perempuan', r.ustadzP], r.ustadzX && ['Jenis kelamin belum diisi', r.ustadzX], ['Santri laki-laki', r.santriL], ['Santri perempuan', r.santriP]]
+      .concat(JENIS.map(function (j) { return ['Santri ' + j[1], r[j[0]]]; })).filter(Boolean);
+    const baru = [gabung(buat('div', 'berdua'), [kartu(n(r.ustadz), 'Ustadz/ah'), kartu(n(r.santri), 'Santri')]),
+      buat('p', 'bantuan', 'Jumlah santri berasal dari ' + n(r.terisi) + ' dari ' + n(r.tempat) + ' tempat yang sudah mengisinya.'),
+      gabung(buat('dl', 'rinci'), rinci.reduce(function (a, x) { return a.concat(buat('dt', '', x[0]), buat('dd', '', n(x[1]))); }, [])),
+      buat('p', 'subjudul', 'Menurut keadaan data'),
+      gabung(buat('ul'), Object.keys(STATUS).map(function (s) {
+        const u = unit.filter(function (x) { return statusUnit(x) === s; });
+        return baris('', STATUS[s], n(u.length) + ' tempat · ' + orangSantri(hitungRekap(u)), function () { pergi({ layar: 'k-daftar', kecamatan: k, saring: s }); }, s);
+      }))];
+    if (k) baru.push(buat('p', 'subjudul', 'Per tempat mengaji'), gabung(buat('ul'), unit.slice().sort(urutNama).map(function (u) {
+      return baris(huruf(u.nama), namaUnit(u), orangSantri(hitungRekap([u])) + ' · ' + STATUS[statusUnit(u)], function () { bukaUnit(u.id); }, statusUnit(u));
+    })));
+    else baru.push(buat('p', 'subjudul', 'Per kecamatan'), gabung(buat('ul'), kec.data.admin.map(function (a) {
+      const x = hitungRekap(kec.data.unit.filter(function (u) { return u.kecamatan === a.kecamatan; }));
+      return baris(cincin(x.selesai, x.tempat), a.kecamatan, orangSantri(x) + ' · ' + x.selesai + ' dari ' + x.tempat + ' tempat selesai', function () { pergi({ layar: 'k-rekap', kecamatan: a.kecamatan, turun: true }); });
+    })));
+    isi.replaceChildren.apply(isi, baru);
+  };
+  kc.pilih.addEventListener('change', function () {
+    ke.kecamatan = kc.nilai();
+    history.replaceState(ke, '');
+    hasil.replaceChildren();
+    tampil();
+  });
+  const unduh = function (format, teks) {
+    const b = berikon(tombol(teks, '', function () {
+      const k = kc.nilai();
+      hasil.replaceChildren();
+      aksi(b, function () {
+        // Server hanya ditanya bila data di HP ini sudah lebih dari satu menit.
+        const data = Date.now() - (kec.segar || 0) < 60000 ? null : kirimLalu('dataKecamatan', []);
+        return Promise.all([muatPenyusun(), data, logoUnduhan('logo-bkprmi'), logoUnduhan('logo-lpptka')]).then(function (r) {
+          if (r[1]) {
+            kec.data = r[1];
+            kec.segar = Date.now();
+            tampil();
+          }
+          const blob = r[0].susun('rekap', format, { wilayah: k ? 'Kecamatan ' + k : 'Semua kecamatan', tanggal: tanggal(Date.now()), kelompok: [], foto: {}, logo: [r[2], r[3]], rekap: isiRekap(k) });
+          const a = tautanBerkas(blob, 'Rekap Data ' + (k ? 'Kecamatan ' + k : 'Kabupaten Aceh Tengah') + ' ' + hariAceh(Date.now()).map(function (x) { return String(x).padStart(2, '0'); }).join('-') + '.' + format, format);
+          hasil.replaceChildren(a);
+          a.click();
+          pesan('Rekap sudah siap. Berkasnya ada di folder Unduhan.');
+        });
+      });
+    }), 'unduh');
+    return b;
+  };
+  tampil();
+  pasang([buat('h2', '', 'Rekap data'), buat('p', 'bantuan', 'Keadaan data saat ini, termasuk yang masih dalam proses.'), kc, gabung(buat('div', 'berdua'), [unduh('pdf', 'Unduh PDF'), unduh('xlsx', 'Unduh Excel')]), hasil, isi], []);
+  segarkanKec();
+}
 function kabUsulan(ke) {
   const semua = daftarUsulan(), kuota = kec.data.kosong.length, tunggu = perluDiperiksa().usulan.length;
   const isi = [buat('h2', '', 'Daftar usulan ustadz/ah'), buat('p', 'bantuan', 'Bahan musyawarah. Tekan namanya untuk melihat rincian dan memutuskan.')];
@@ -3568,7 +3663,7 @@ function terimaKec(d, cap) {
   if (sama) return;
   kec.data = d;
   // Halaman laporan tidak digambar ulang supaya pilihan triwulan tidak hilang.
-  if (!sibuk && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName) && /^k-(awal|periksa|riwayat|daftar|unit)$/.test(posisi.layar)) gambar(Object.assign({}, posisi, { y: window.scrollY }));
+  if (!sibuk && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName) && /^k-(awal|periksa|riwayat|daftar|unit|rekap)$/.test(posisi.layar)) gambar(Object.assign({}, posisi, { y: window.scrollY }));
 }
 function segarkanKec() {
   if (!token || kec.memuat || Date.now() - (kec.segar || 0) < 60000) return;

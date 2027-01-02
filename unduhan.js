@@ -7,12 +7,13 @@
   'use strict';
   const HIJAU = [15, 92, 70], EMAS = [201, 162, 75], GELAP = [31, 45, 39], REDUP = [95, 111, 104], MUDA = [238, 246, 242], GARIS = [183, 203, 194];
   const FOTO = { lebar: 480, tinggi: 360 };
-  const JUDUL = { ustadz: 'DATA USTADZ/AH TKA, TPA, DAN TQA', masjid: 'DATA MASJID, MENASAH, DAN MUSHALLA', penyesuaian: 'LAPORAN PERUBAHAN DATA USTADZ/AH' };
+  const JUDUL = { ustadz: 'DATA USTADZ/AH TKA, TPA, DAN TQA', masjid: 'DATA MASJID, MENASAH, DAN MUSHALLA', penyesuaian: 'LAPORAN PERUBAHAN DATA USTADZ/AH', rekap: 'REKAP DATA USTADZ/AH DAN SANTRI' };
   const LEMBAGA = 'LPPTKA BKPRMI KABUPATEN ACEH TENGAH';
   function jumlahkan(d, f) { return d.reduce(function (a, x) { return a + f(x); }, 0); }
   function angka(n) { return n.toLocaleString('id-ID'); }
   function ringkas(jenis, isi) {
     if (jenis === 'penyesuaian') return isi.keterangan;
+    if (jenis === 'rekap') { const j = isi.rekap.jumlah; return angka(j.ustadz) + ' ustadz/ah dan ' + angka(j.santri) + ' santri di ' + angka(j.tempat) + ' tempat mengaji'; }
     const semua = isi.kelompok.reduce(function (a, k) { return a.concat(k.baris); }, []);
     return jenis === 'ustadz'
       ? angka(jumlahkan(semua, function (u) { return u.ustadz.length; })) + ' ustadz/ah di ' + angka(semua.length) + ' tempat mengaji'
@@ -199,6 +200,50 @@
       muat(30);
       paragraf((selesai ? 'Salinan seluruh data sebelum perubahan tersimpan di Google Drive lembaga.' : 'Ini masih rencana. Belum ada data yang diubah.') + ' Sumber: ' + d.sumber + '.', KIRI, 8.5, false, REDUP, LEBARNYA, 12);
     };
+    /** Tabel per kecamatan, tabel menurut keadaan data, lalu rincian per tempat mengaji. */
+    const isiRekap = function (d) {
+      const PUTIH = [255, 255, 255];
+      /** kolom: [[judul, batas kanan, kunci]]. Judul kolom ditulis lagi di halaman baru. */
+      const tabel = function (judul, kolom, baris, lebarNama) {
+        const kepala = function () {
+          p.kotak(KIRI, y, LEBARNYA, 20, HIJAU);
+          p.teks(judul, KIRI + 8, y + 13.500, 8, true, PUTIH);
+          kolom.forEach(function (k) { p.teks(k[0], KIRI + k[1], y + 13.500, 8, true, PUTIH, 'kanan'); });
+          y += 20;
+        };
+        muat(54);
+        kepala();
+        baris.forEach(function (b, i) {
+          if (!muat(16)) kepala();
+          if (b.tebal || i % 2) p.kotak(KIRI, y, LEBARNYA, 16, b.tebal ? [246, 236, 214] : MUDA);
+          p.teks(pecah(b.nama, 8.5, b.tebal, lebarNama, 1)[0] || '', KIRI + 8, y + 11.500, 8.5, b.tebal, GELAP);
+          kolom.forEach(function (k) {
+            const v = b.jumlah[k[2]], tebal = b.tebal || k[2] === 'ustadz' || k[2] === 'santri';
+            p.teks(typeof v === 'number' ? angka(v) : v || '', KIRI + k[1], y + 11.500, 8.5, tebal, tebal && !b.tebal ? HIJAU : GELAP, 'kanan');
+          });
+          y += 16;
+        });
+      };
+      const catatan = function (teks) { pecah(teks, 8.5, false, LEBARNYA).forEach(function (t) { muat(12); p.teks(t, KIRI, y + 8.500, 8.5, false, REDUP); y += 12; }); };
+      const perKecamatan = d.kecamatan.map(function (k) { return { nama: k.nama, jumlah: k.jumlah }; }).concat({ nama: 'JUMLAH', jumlah: d.jumlah, tebal: true });
+      pita('JUMLAH USTADZ/AH DAN SANTRI', 'L: laki-laki, P: perempuan');
+      tabel('KECAMATAN', [['Tempat', 158, 'tempat'], ['Ustadz L', 204, 'ustadzL'], ['Ustadz P', 250, 'ustadzP'], ['Jumlah', 288, 'ustadz'], ['TKA', 322, 'TKA'], ['TPA', 356, 'TPA'], ['TQA', 390, 'TQA'], ['Santri L', 434, 'santriL'], ['Santri P', 477, 'santriP'], ['Jumlah', 515, 'santri']], perKecamatan, 108);
+      y += 6;
+      catatan('Jumlah santri berasal dari ' + angka(d.jumlah.terisi) + ' dari ' + angka(d.jumlah.tempat) + ' tempat yang sudah mengisinya.' + (d.jumlah.ustadzX ? ' Jenis kelamin ' + angka(d.jumlah.ustadzX) + ' ustadz/ah belum diisi, tetapi tetap masuk jumlah.' : ''));
+      y += 12;
+      muat(90);
+      pita('MENURUT KEADAAN DATA', 'Belum selesai: belum lengkap atau belum dimulai');
+      tabel('KECAMATAN', [['Selesai', 165, 'selesai'], ['Belum lengkap', 235, 'sebagian'], ['Belum dimulai', 303, 'kosong'], ['Ustadz selesai', 375, 'ustadzSelesai'], ['belum', 410, 'ustadzBelum'], ['Santri selesai', 480, 'santriSelesai'], ['belum', 515, 'santriBelum']], perKecamatan, 108);
+      y += 18;
+      d.kecamatan.forEach(function (k) {
+        if (!k.tempat.length) return;
+        muat(100);
+        pita('KECAMATAN ' + k.nama.toUpperCase(), angka(k.jumlah.selesai) + ' dari ' + angka(k.jumlah.tempat) + ' tempat sudah selesai');
+        tabel('TEMPAT MENGAJI', [['Ustadz/ah', 290, 'ustadz'], ['Santri L', 338, 'santriL'], ['Santri P', 386, 'santriP'], ['Jumlah', 430, 'santri'], ['Keadaan', 515, 'status']],
+          k.tempat.map(function (t) { return { nama: t.nama + (t.kampung ? ', ' + t.kampung : ''), jumlah: Object.assign({ status: t.status }, t.jumlah) }; }).concat({ nama: 'JUMLAH', jumlah: k.jumlah, tebal: true }), 228);
+        y += 14;
+      });
+    };
     halamanBaru();
     isi.logo.forEach(function (g, i) { const w = 58 * g.lebar / g.tinggi; p.gambar(g, i ? p.L - KIRI - w : KIRI, 24, w, 58); });
     p.teks(LEMBAGA, p.L / 2, 40, 11, true, HIJAU, 'tengah');
@@ -214,6 +259,7 @@
       y += 29;
     };
     if (jenis === 'penyesuaian') isiPenyesuaian(isi.laporan, isi.selesai);
+    if (jenis === 'rekap') isiRekap(isi.rekap);
     isi.kelompok.forEach(function (k) {
       if (jenis === 'ustadz') {
         k.baris.forEach(function (u, i) {
@@ -360,6 +406,8 @@
       }).join('') + '</row>');
       if (f) pasang(f, kf, 5, r - 1, 5, 150, 112.5);
     });
+    // Baris jumlah di luar penyaring, supaya tidak ikut terurut atau tersembunyi.
+    if (l.jumlah) bagian.push('<row r="' + (l.baris.length + 7) + '" ht="22" customHeight="1">' + l.jumlah.map(function (v, q) { return sel(l.baris.length + 7, q, v, 5); }).join('') + '</row>');
     isi.logo.forEach(function (g, i) { const w = 84 * g.lebar / g.tinggi; pasang(g.isi, i ? n - 1 : 0, i ? l.kolom[n - 1][1] - w - 6 : 6, 0, 8, w, 84); });
     baris += bagian.join('');
     return {
@@ -374,6 +422,19 @@
     };
   }
   function lembarUntuk(jenis, isi) {
+    if (jenis === 'rekap') {
+      const d = isi.rekap, x = d.jumlah.ustadzX > 0, judul = JUDUL.rekap, t = function (nama, lebar) { return [nama, lebar, 'tengah']; };
+      const angkanya = [t('USTADZ/AH LAKI-LAKI', 85), t('USTADZ/AH PEREMPUAN', 95)].concat(x ? [t('JENIS KELAMIN BELUM DIISI', 125)] : [], [t('JUMLAH USTADZ/AH', 85), t('SANTRI TKA', 65), t('SANTRI TPA', 65), t('SANTRI TQA', 65), t('SANTRI LAKI-LAKI', 75), t('SANTRI PEREMPUAN', 90), t('JUMLAH SANTRI', 75)]);
+      const nilai = function (j) { return [j.ustadzL, j.ustadzP].concat(x ? [j.ustadzX] : [], [j.ustadz, j.TKA, j.TPA, j.TQA, j.santriL, j.santriP, j.santri]); };
+      const keadaan = function (j) { return [j.ustadzSelesai, j.ustadzBelum, j.santriSelesai, j.santriBelum]; }, tempat = function (j) { return [j.tempat, j.selesai, j.sebagian, j.kosong]; };
+      const semuaTempat = d.kecamatan.reduce(function (a, k) { return a.concat(k.tempat.map(function (u) { return [k.nama, u]; })); }, []);
+      return [{ nama: 'PER KECAMATAN', judul: judul, ringkas: ringkas(jenis, isi),
+        kolom: [t('NO', 95), ['KECAMATAN', 130, 'tebal'], t('TEMPAT MENGAJI', 80), t('SUDAH SELESAI', 75), t('BELUM LENGKAP', 75), t('BELUM DIMULAI', 75)].concat(angkanya, [t('USTADZ/AH SELESAI', 85), t('USTADZ/AH BELUM SELESAI', 140), t('SANTRI SELESAI', 75), t('SANTRI BELUM SELESAI', 120)]),
+        baris: d.kecamatan.map(function (k, i) { return [i + 1, k.nama].concat(tempat(k.jumlah), nilai(k.jumlah), keadaan(k.jumlah)); }), jumlah: ['', 'JUMLAH'].concat(tempat(d.jumlah), nilai(d.jumlah), keadaan(d.jumlah)) },
+      { nama: 'PER TEMPAT', judul: judul, ringkas: ringkas(jenis, isi),
+        kolom: [t('NO', 95), ['KECAMATAN', 115, ''], ['TEMPAT MENGAJI', 220, 'tebal'], ['KAMPUNG', 140, ''], t('NO UNIT', 60)].concat(angkanya, [t('KEADAAN DATA', 120)]),
+        baris: semuaTempat.map(function (y, i) { const u = y[1]; return [i + 1, y[0], u.nama, u.kampung, u.no].concat(nilai(u.jumlah), u.status); }), jumlah: ['', '', 'JUMLAH', '', ''].concat(nilai(d.jumlah), '') }];
+    }
     const semua = [];
     isi.kelompok.forEach(function (k) { k.baris.forEach(function (b) { semua.push([k.kecamatan, b]); }); });
     const umum = ['Aceh', 'Aceh Tengah'], wilayah = [['PROVINSI', 80, 'tengah'], ['KABUPATEN', 105, 'tengah'], ['KECAMATAN', 115, ''], ['KAMPUNG', 145, '']];
