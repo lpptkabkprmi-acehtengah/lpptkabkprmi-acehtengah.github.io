@@ -3003,8 +3003,11 @@ function kabSetujuUnit(ke) {
   });
 }
 // ---------- Daftar lintang, tanda terima, absen, dan infaq (admin kabupaten) ----------
-/** [bulan pertama, tulisan, jumlah bulan]. Oktober dan November digabung, Desember sendiri. */
-const PERIODE_HONOR = [[0, 'Januari s/d Maret', 3], [3, 'April s/d Juni', 3], [6, 'Juli s/d September', 3], [9, 'Oktober s/d November', 2], [11, 'Desember', 1]];
+/**
+ * [bulan pertama, tulisan, jumlah bulan, bulan infaq]. Oktober dan November digabung, Desember sendiri.
+ * Infaq selalu per triwulan: untuk Oktober s/d Desember dibuat sekali, bersama Oktober s/d November.
+ */
+const PERIODE_HONOR = [[0, 'Januari s/d Maret', 3, 'Januari s/d Maret'], [3, 'April s/d Juni', 3, 'April s/d Juni'], [6, 'Juli s/d September', 3, 'Juli s/d September'], [9, 'Oktober s/d November', 2, 'Oktober s/d Desember'], [11, 'Desember', 1, '']];
 const DAFTAR_HONOR = [['lintang', 'Daftar Lintang'], ['tanda', 'Daftar Tanda Terima'], ['absen', 'Daftar Absen'], ['infaq', 'Daftar Infaq']];
 /** Urutannya mengikuti data, cabang tepat sesudah induknya. Unit tanpa ustadz/ah tidak ikut. */
 function unitHonor(kecamatan) {
@@ -3034,18 +3037,40 @@ function tidakIkut(kecamatan) {
   if (lama) isi.push(buat('p', 'bantuan', lama + ' nama lama tidak ditampilkan karena tidak ada di tanda terima Juli sampai September 2026.'));
   return isi;
 }
+/** Daftar hanya boleh dibuat bila semua unit di kecamatan itu sudah mengirim laporan triwulan. Hitungannya sama dengan menu Laporan. */
+function syaratHonor(kecamatan) {
+  const p = kec.data.periode, u = kec.data.unit.filter(function (x) { return x.kecamatan === kecamatan; }), kurang = u.filter(belumLapor).length;
+  return { siap: !!p && !!u.length && !kurang, judul: p ? p.judul : '', sudah: u.length - kurang, semua: u.length, kurang: kurang };
+}
+function kartuSyarat(kecamatan) {
+  const s = syaratHonor(kecamatan);
+  if (!s.judul) return [kartu('Belum bisa dibuat', 'Pengiriman laporan triwulan sedang ditutup, jadi kelengkapannya belum bisa dipastikan. Buka dulu di menu Laporan.'),
+    tombol('Buka menu Laporan', '', function () { pergi({ layar: 'k-laporan' }); })];
+  // Dibulatkan ke bawah, supaya 100% hanya tampil bila benar-benar semuanya.
+  const isi = [gabung(kartu('Laporan ' + (s.semua ? Math.floor(s.sudah / s.semua * 100) : 0) + '%', s.sudah + ' dari ' + s.semua + ' unit sudah mengirim laporan ' + s.judul + '.'),
+    [buat('p', s.siap ? 'selesai' : 'kurang', s.siap ? 'Daftar boleh dibuat.' : 'Daftar belum bisa dibuat. Harus 100% dulu.')])];
+  if (s.kurang) isi.push(tombol('Lihat ' + s.kurang + ' unit yang belum', '', function () { pergi({ layar: 'k-daftar', kecamatan: kecamatan, saring: 'laporan' }); }));
+  return isi;
+}
 function kabHonor(ke) {
-  const d = new Date(), th = d.getFullYear(), tahun = [], hasil = buat('div', 'tumpuk'), ringkas = buat('p', 'bantuan'), absen = buat('div', 'tumpuk');
+  const d = new Date(), th = d.getFullYear(), tahun = [], hasil = buat('div', 'tumpuk'), ringkas = buat('p', 'bantuan'), absen = buat('div', 'tumpuk'), syarat = buat('div', 'tumpuk'), infaqGabung = buat('p', 'bantuan');
   for (let t = th + 1; t >= 2026; t--) tahun.push([String(t), String(t)]);
   const kc = isianPilih('Kecamatan', 'Pilih kecamatan', daftarKecamatan(), ke.kecamatan), pt = isianPilih('Tahun', 'Pilih tahun', tahun, ke.tahun || String(th));
   const kini = PERIODE_HONOR.filter(function (p) { return p[0] <= d.getMonth(); }).length - 1;
   const pr = isianPilih('Periode', 'Pilih periode', PERIODE_HONOR.map(function (p, i) { return [String(i), p[1]]; }), ke.periode || String(kini));
   const rupiah = function (judul, nilai) { const x = isianTeks(judul, nilai, 9); x.querySelector('input').inputMode = 'numeric'; return x; };
-  const honor = rupiah('Honor per bulan (Rp)', '100000'), infaq = rupiah('Infaq per orang (Rp)', '10000'), ya = berikon(tombol('Buat 4 file Excel', 'utama'), 'unduh');
+  const tulisan = buat('span');
+  const honor = rupiah('Honor per bulan (Rp)', '100000'), infaq = rupiah('Infaq per triwulan (Rp)', '10000'), ya = berikon(gabung(tombol('', 'utama'), [tulisan]), 'unduh');
   const angka = function (x) { const t = x.nilai().replace(/[.\s]/g, ''); return /^\d{1,8}$/.test(t) ? Number(t) : -1; };
   const hitung = function () {
     const u = kc.nilai() ? unitHonor(kc.nilai()) : [];
     ringkas.textContent = kc.nilai() ? u.reduce(function (a, x) { return a + x.ustadz.length; }, 0) + ' ustadz/ah di ' + u.length + ' tempat mengaji akan ditulis' : '';
+    const p = PERIODE_HONOR[Number(pr.nilai())], siap = !kc.nilai() || syaratHonor(kc.nilai()).siap;
+    syarat.replaceChildren.apply(syarat, kc.nilai() ? kartuSyarat(kc.nilai()) : []);
+    infaq.hidden = !!p && !p[3];
+    infaqGabung.textContent = !p || p[1] === p[3] ? '' : p[3] ? 'Daftar Infaq dibuat untuk satu triwulan, yaitu ' + p[3] + '.' : 'Infaq bulan Desember sudah termasuk di Daftar Infaq Oktober s/d Desember, yang dibuat dari periode Oktober s/d November.';
+    infaqGabung.hidden = !infaqGabung.textContent;
+    tulisan.textContent = siap ? 'Buat ' + (p && !p[3] ? 3 : 4) + ' file Excel' : 'Periksa lagi';
     absen.replaceChildren.apply(absen, kc.nilai() ? tidakIkut(kc.nilai()) : []);
   };
   [kc, pt, pr].forEach(function (x) {
@@ -3059,7 +3084,7 @@ function kabHonor(ke) {
   [honor, infaq].forEach(function (x) { x.querySelector('input').addEventListener('input', function () { hasil.replaceChildren(); }); });
   hitung();
   pasang([buat('h2', '', 'Buat daftar'), buat('p', 'bantuan', 'Daftar Lintang, Tanda Terima, Absen, dan Infaq untuk satu kecamatan, siap dicetak di kertas Legal.'),
-    kc, gabung(buat('div', 'lurus'), [pt, pr]), gabung(buat('div', 'lurus'), [honor, infaq]), ringkas,
+    kc, syarat, gabung(buat('div', 'lurus'), [pt, pr]), gabung(buat('div', 'lurus'), [honor, infaq]), infaqGabung, ringkas,
     buat('p', 'bantuan', 'Isinya ustadz/ah yang mengajar saat ini, walaupun periode yang dipilih sudah lewat.'), absen, hasil], [ya], function () {
     const k = kc.nilai(), p = PERIODE_HONOR[Number(pr.nilai())], h = angka(honor), f = angka(infaq);
     if (!k) return salahIsi('Pilih kecamatannya dulu.');
@@ -3072,19 +3097,22 @@ function kabHonor(ke) {
         kec.data = r[1];
         kec.segar = Date.now();
         hitung();
-        const u = unitHonor(k), ekor = ' Kecamatan ' + k + ' ' + p[1].replace(' s/d ', '-') + ' ' + pt.nilai() + '.xlsx';
+        const s = syaratHonor(k);
+        if (!s.siap) throw { pesan: s.judul ? 'Belum bisa dibuat. Kecamatan ' + k + ' baru ' + s.sudah + ' dari ' + s.semua + ' unit yang mengirim laporan.' : 'Pengiriman laporan triwulan sedang ditutup. Buka dulu di menu Laporan.' };
+        const u = unitHonor(k), jenis = DAFTAR_HONOR.filter(function (j) { return j[0] !== 'infaq' || p[3]; });
         if (!u.length) throw { pesan: 'Belum ada ustadz/ah di Kecamatan ' + k + '.' };
-        const isi = { kecamatan: k, tahun: pt.nilai(), bulan: p[1], lama: p[2], honor: h, infaq: f, unit: u, pejabat: kec.data.pejabat };
-        const berkas = DAFTAR_HONOR.map(function (j) {
-          const a = tautanBerkas(r[0].daftar(j[0], isi), j[1] + ekor, 'xlsx');
+        const isi = { kecamatan: k, tahun: pt.nilai(), lama: p[2], honor: h, infaq: f, unit: u, pejabat: kec.data.pejabat };
+        const berkas = jenis.map(function (j) {
+          const bulan = j[0] === 'infaq' ? p[3] : p[1];
+          const a = tautanBerkas(r[0].daftar(j[0], Object.assign({}, isi, { bulan: bulan })), j[1] + ' Kecamatan ' + k + ' ' + bulan.replace(' s/d ', '-') + ' ' + pt.nilai() + '.xlsx', 'xlsx');
           a.textContent = j[1];
           return berikon(a, 'unduh');
         });
-        hasil.replaceChildren.apply(hasil, [buat('p', 'subjudul', '4 file sudah siap')].concat(berkas, buat('p', 'bantuan', 'Filenya ada di folder Unduhan. Bila ada yang belum tersimpan, tekan namanya di atas.')));
+        hasil.replaceChildren.apply(hasil, [buat('p', 'subjudul', berkas.length + ' file sudah siap')].concat(berkas, buat('p', 'bantuan', 'Filenya ada di folder Unduhan. Bila ada yang belum tersimpan, tekan namanya di atas.')));
         hasil.scrollIntoView({ block: 'nearest' });
         // Diberi jeda, karena browser sering menolak beberapa unduhan sekaligus.
         berkas.forEach(function (a, i) { setTimeout(function () { if (a.isConnected) a.click(); }, i * 900); });
-        pesan('4 file sudah siap. Bila browser bertanya, pilih Izinkan.');
+        pesan(berkas.length + ' file sudah siap. Bila browser bertanya, pilih Izinkan.');
       });
     });
   });
