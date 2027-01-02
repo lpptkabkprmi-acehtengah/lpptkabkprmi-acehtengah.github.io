@@ -412,7 +412,7 @@ function gambar(ke) {
   el('bar-kembali').hidden = !mundur(ke);
   ({ beranda: gambarBeranda, langkah: gambarLangkah, ringkas: gambarRingkas, lapor: gambarLapor, akun: gambarAkun, nama: gambarNama, 'k-nama': gambarNama, laporan: gambarLaporan, quran: gambarQuran, alasan: gambarAlasan, masjid: gambarMasjid, kegiatan: gambarKegiatan, 'kegiatan-lihat': gambarKegiatanLihat, 'kegiatan-isi': gambarKegiatanIsi, 'k-masjid': kecMasjid,
     'k-awal': kecAwal, 'k-daftar': kecDaftar, 'k-unit': kecUnit, 'k-periksa': kecPeriksa, 'k-riwayat': kecRiwayat,
-    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan, 'k-usulan-unit': kabUsulanUnit, 'k-setuju-unit': kabSetujuUnit, 'k-unduhan': kabUnduhan,
+    'k-nomor': kecNomor, 'k-link': kecLink, 'k-laporan': kabLaporan, 'k-ubah': kabUbah, 'k-gabung': kabGabung, 'k-setuju': kabSetuju, 'k-usulan': kabUsulan, 'k-usulan-unit': kabUsulanUnit, 'k-setuju-unit': kabSetujuUnit, 'k-unduhan': kabUnduhan, 'k-honor': kabHonor,
     'k-admin': kabAdmin, 'k-isi-admin': kabIsiAdmin, 'k-pejabat': kabPejabat, 'k-tambah': kabTambah, 'k-kabupaten': kabKabupaten, 'k-isi-kab': kabIsiKab, 'k-akun': kabAkun, 'k-usul': kecUsul, 'k-nonaktif': kabNonaktif, 'k-salinan': kabSalinan })[ke.layar](ke);
   arah = '';
   tampil('layar-isi');
@@ -501,7 +501,7 @@ function mundur(ke) {
   if (ke.layar === 'k-awal') return null;
   if (ke.layar === 'quran') return ke.surah ? { layar: 'quran' } : kec ? awal() : null;
   if (/^k-(nomor|link|ubah|gabung|nama)$/.test(ke.layar)) return depan;
-  if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul|usulan|unduhan)$/.test(ke.layar)) return { layar: 'k-awal' };
+  if (/^k-(admin|kabupaten|pejabat|tambah|nonaktif|salinan|masjid|usul|usulan|unduhan|honor)$/.test(ke.layar)) return { layar: 'k-awal' };
   if (ke.layar === 'k-akun') return { layar: 'k-isi-kab', kunci: ke.kunci };
   if (ke.layar === 'k-isi-kab') return { layar: 'k-kabupaten' };
   if (ke.layar === 'k-isi-admin') return { layar: 'k-admin' };
@@ -2604,7 +2604,7 @@ function kecRiwayat(ke) {
 
 // ---------- Admin kabupaten ----------
 /** Layar yang hanya ada untuk admin kabupaten. Haknya tetap diperiksa di server. */
-const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|usulan|usulan-unit|setuju-unit|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan|unduhan)$/;
+const LAYAR_KAB = /^k-(laporan|ubah|gabung|setuju|usulan|usulan-unit|setuju-unit|admin|isi-admin|kabupaten|isi-kab|pejabat|tambah|nonaktif|salinan|unduhan|honor)$/;
 function kab() { return !!kec && !!kec.data && kec.data.kecamatan === 'KABUPATEN'; }
 function wilayahAdmin(k) { return k === 'KABUPATEN' ? 'Kabupaten Aceh Tengah' : 'Kecamatan ' + k; }
 function daftarKecamatan() { return kec.data.admin.map(function (a) { return [a.kecamatan, a.kecamatan]; }); }
@@ -2644,6 +2644,7 @@ function petakKab() {
     petak('bulan', 'langit', 'Nonaktif', d.nonaktif.length + ' tempat', buka('k-nonaktif'), 'Tempat yang tidak aktif'),
     d.salinan && petak('arsip', 'lila', 'Salinan', d.salinan.terakhir ? tanggal(d.salinan.terakhir).replace(/ \d{4}$/, '') : 'Belum ada', buka('k-salinan'), 'Salinan data'),
     petak('usulan', 'mint', 'Usulan', daftarUsulan().length + ' nama' + (daftarUsulanUnit().length ? ', ' + daftarUsulanUnit().length + ' unit' : ''), buka('k-usulan'), 'Daftar usulan ustadz/ah dan unit TPA'),
+    petak('cetak', 'sage', 'Buat daftar', 'Siap cetak', buka('k-honor'), 'Buat daftar lintang, tanda terima, absen, dan infaq'),
     adminUtama() && petak('unduhan', 'persik', 'Unduhan', 'Data dan foto', buka('k-unduhan'), 'Unduhan data')].filter(Boolean);
 }
 function berandaKab() {
@@ -3001,6 +3002,71 @@ function kabSetujuUnit(ke) {
     });
   });
 }
+// ---------- Daftar lintang, tanda terima, absen, dan infaq (admin kabupaten) ----------
+/** [bulan pertama, tulisan, jumlah bulan]. Oktober dan November digabung, Desember sendiri. */
+const PERIODE_HONOR = [[0, 'Januari s/d Maret', 3], [3, 'April s/d Juni', 3], [6, 'Juli s/d September', 3], [9, 'Oktober s/d November', 2], [11, 'Desember', 1]];
+const DAFTAR_HONOR = [['lintang', 'Daftar Lintang'], ['tanda', 'Daftar Tanda Terima'], ['absen', 'Daftar Absen'], ['infaq', 'Daftar Infaq']];
+/** Urutannya mengikuti data, cabang tepat sesudah induknya. Unit tanpa ustadz/ah tidak ikut. */
+function unitHonor(kecamatan) {
+  const u = kec.data.unit.filter(function (x) { return x.kecamatan === kecamatan; }), induk = u.filter(function (x) { return !x.cabang || !u.some(function (y) { return y.id === x.induk; }); });
+  return induk.reduce(function (a, x) { return a.concat(x, u.filter(function (y) { return y.cabang && y.induk === x.id && y !== x; })); }, []).map(function (x) {
+    return { nama: (x.nama || '') + (x.cabang && !/cabang/i.test(x.nama) ? ' Cabang' : ''), kampung: x.kampung, no: x.no_unit, ustadz: x.ustadz.filter(function (o) { return o.aktif; }).map(function (o) { return o.nama; }) };
+  }).filter(function (x) { return x.ustadz.length; });
+}
+function kabHonor(ke) {
+  const d = new Date(), th = d.getFullYear(), tahun = [], hasil = buat('div', 'tumpuk'), ringkas = buat('p', 'bantuan');
+  for (let t = th + 1; t >= 2026; t--) tahun.push([String(t), String(t)]);
+  const kc = isianPilih('Kecamatan', 'Pilih kecamatan', daftarKecamatan(), ke.kecamatan), pt = isianPilih('Tahun', 'Pilih tahun', tahun, ke.tahun || String(th));
+  const kini = PERIODE_HONOR.filter(function (p) { return p[0] <= d.getMonth(); }).length - 1;
+  const pr = isianPilih('Periode', 'Pilih periode', PERIODE_HONOR.map(function (p, i) { return [String(i), p[1]]; }), ke.periode || String(kini));
+  const rupiah = function (judul, nilai) { const x = isianTeks(judul, nilai, 9); x.querySelector('input').inputMode = 'numeric'; return x; };
+  const honor = rupiah('Honor per bulan (Rp)', '100000'), infaq = rupiah('Infaq per orang (Rp)', '10000'), ya = berikon(tombol('Buat 4 file Excel', 'utama'), 'unduh');
+  const angka = function (x) { const t = x.nilai().replace(/[.\s]/g, ''); return /^\d{1,8}$/.test(t) ? Number(t) : -1; };
+  const hitung = function () {
+    const u = kc.nilai() ? unitHonor(kc.nilai()) : [];
+    ringkas.textContent = kc.nilai() ? u.reduce(function (a, x) { return a + x.ustadz.length; }, 0) + ' ustadz/ah di ' + u.length + ' tempat mengaji' : '';
+  };
+  [kc, pt, pr].forEach(function (x) {
+    x.pilih.addEventListener('change', function () {
+      Object.assign(ke, { kecamatan: kc.nilai(), tahun: pt.nilai(), periode: pr.nilai() });
+      history.replaceState(ke, '');
+      hasil.replaceChildren();
+      hitung();
+    });
+  });
+  [honor, infaq].forEach(function (x) { x.querySelector('input').addEventListener('input', function () { hasil.replaceChildren(); }); });
+  hitung();
+  pasang([buat('h2', '', 'Buat daftar'), buat('p', 'bantuan', 'Daftar Lintang, Tanda Terima, Absen, dan Infaq untuk satu kecamatan, siap dicetak di kertas Legal.'),
+    kc, gabung(buat('div', 'lurus'), [pt, pr]), gabung(buat('div', 'lurus'), [honor, infaq]), ringkas,
+    buat('p', 'bantuan', 'Isinya ustadz/ah yang mengajar saat ini, walaupun periode yang dipilih sudah lewat.'), hasil], [ya], function () {
+    const k = kc.nilai(), p = PERIODE_HONOR[Number(pr.nilai())], h = angka(honor), f = angka(infaq);
+    if (!k) return salahIsi('Pilih kecamatannya dulu.');
+    if (!pt.nilai() || !pr.nilai() || !p) return salahIsi('Pilih tahun dan periodenya dulu.');
+    if (h <= 0 || f < 0) return salahIsi('Tulis honor dan infaq dengan angka saja, contoh: 100000.');
+    hasil.replaceChildren();
+    aksi(ya, function () {
+      // Server hanya diminta data terbaru satu kali. Berkasnya disusun di HP atau laptop ini dan tidak disimpan di Google.
+      return Promise.all([muatPenyusun(), kirimLalu('dataKecamatan', [])]).then(function (r) {
+        kec.data = r[1];
+        kec.segar = Date.now();
+        hitung();
+        const u = unitHonor(k), ekor = ' Kecamatan ' + k + ' ' + p[1].replace(' s/d ', '-') + ' ' + pt.nilai() + '.xlsx';
+        if (!u.length) throw { pesan: 'Belum ada ustadz/ah di Kecamatan ' + k + '.' };
+        const isi = { kecamatan: k, tahun: pt.nilai(), bulan: p[1], lama: p[2], honor: h, infaq: f, unit: u, pejabat: kec.data.pejabat };
+        const berkas = DAFTAR_HONOR.map(function (j) {
+          const a = tautanBerkas(r[0].daftar(j[0], isi), j[1] + ekor, 'xlsx');
+          a.textContent = j[1];
+          return berikon(a, 'unduh');
+        });
+        hasil.replaceChildren.apply(hasil, [buat('p', 'subjudul', '4 file sudah siap')].concat(berkas, buat('p', 'bantuan', 'Filenya ada di folder Unduhan. Bila ada yang belum tersimpan, tekan namanya di atas.')));
+        hasil.scrollIntoView({ block: 'nearest' });
+        // Diberi jeda, karena browser sering menolak beberapa unduhan sekaligus.
+        berkas.forEach(function (a, i) { setTimeout(function () { if (a.isConnected) a.click(); }, i * 900); });
+        pesan('4 file sudah siap. Bila browser bertanya, pilih Izinkan.');
+      });
+    });
+  });
+}
 function kabUsulan(ke) {
   const semua = daftarUsulan(), kuota = kec.data.kosong.length, tunggu = perluDiperiksa().usulan.length;
   const isi = [buat('h2', '', 'Daftar usulan ustadz/ah'), buat('p', 'bantuan', 'Bahan musyawarah. Tekan namanya untuk melihat rincian dan memutuskan.')];
@@ -3234,17 +3300,18 @@ function kabSalinan() {
     buat('p', 'bantuan', 'Berkasnya ada di Google Drive lembaga, folder "Salinan Data TPA Aceh Tengah".')], [buatKini]);
 }
 const PEJABAT = [['direktur', 'Direktur Daerah'], ['sekretaris', 'Sekretaris Daerah'], ['ketua', 'Ketua Umum']];
+const PEJABAT_HONOR = [['kadis', "Kepala Dinas Syari'at Islam"], ['bendahara', 'Bendahara Pengeluaran'], ['pptk', 'PPTK']];
 function kabPejabat() {
   const simpan = tombol('Simpan', 'utama'), kolom = {};
-  pasang([buat('h2', '', 'Pejabat penanda tangan'), buat('p', 'bantuan', 'Nama dan nomor ini tercetak di bagian bawah laporan.')].concat(PEJABAT.map(function (p) {
-    return gabung(buat('fieldset'), [buat('legend', '', p[1]), gabung(buat('div', 'lurus'), [['nama', 'Nama'], ['nomor', 'Nomor']].map(function (x) {
+  pasang([buat('h2', '', 'Pejabat penanda tangan'), buat('p', 'bantuan', 'Tiga yang pertama tercetak di laporan triwulan. Tiga berikutnya tercetak di Daftar Lintang.')].concat(PEJABAT.concat(PEJABAT_HONOR).map(function (p, i) {
+    return gabung(buat('fieldset'), [buat('legend', '', p[1]), gabung(buat('div', 'lurus'), [['nama', 'Nama'], p[0] === 'kadis' && ['pangkat', 'Pangkat'], ['nomor', i < 3 ? 'Nomor' : 'NIP']].filter(Boolean).map(function (x) {
       const k = p[0] + '_' + x[0];
-      return kolom[k] = isianTeks(x[1], kec.data.pejabat[k], 80);
+      return kolom[k] = isianTeks(x[1], kec.data.pejabat[k] || '', 80);
     }))]);
   })), [simpan], function () {
     const isi = {};
     Object.keys(kolom).forEach(function (k) { isi[k] = kolom[k].nilai(); });
-    if (PEJABAT.some(function (p) { return !isi[p[0] + '_nama']; })) return salahIsi('Nama pejabat tidak boleh kosong.');
+    if (PEJABAT.concat(PEJABAT_HONOR).some(function (p) { return !isi[p[0] + '_nama']; })) return salahIsi('Nama pejabat tidak boleh kosong.');
     aksi(simpan, function () {
       return kirimLalu('simpanPejabat', [isi]).then(function (d) {
         kec.data.pejabat = d;

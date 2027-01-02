@@ -417,5 +417,120 @@
     return zip(berkas);
   }
 
-  window.UNDUHAN = { FOTO: FOTO, susun: function (jenis, format, isi) { return format === 'pdf' ? susunPdf(jenis, isi) : susunExcel(jenis, isi); } };
+  // ---------- Daftar honorarium siap cetak: lintang, tanda terima, absen, infaq ----------
+  const LEGAL = { L: 612, P: 1008 }, BIRU = [183, 222, 232];
+  /** kolom: [[judul, lebar huruf]]. tim: tabel tim penyaluran. Susunannya mengikuti contoh dari bendahara. */
+  const DAFTAR = {
+    lintang: { kepala: 'KWITANSI NO  :              /BK-GU/40151/DSI/', mendatar: true, tinggi: 19, lebar: [6, 32, 12, 33, 9, 28, 16, 26, 35] },
+    tanda: { kepala: 'TANDA TERIMA  :              /BK-GU/40151/DSI/', tinggi: 22, lebar: [5.5, 28, 8, 24, 8, 20, 29], tim: true },
+    absen: { kepala: 'DAFTAR HADIR', tinggi: 19, lebar: [5.5, 28, 9, 27, 8, 31] },
+    infaq: { kepala: 'INFAQ', tinggi: 22, lebar: [5.5, 28, 8, 24, 8, 20, 29] },
+  };
+  // Gaya: 1 judul, 2 kepala tabel, 3 tengah, 4 nama, 5 alamat, 6 rupiah, 7 tanda tangan kiri, 8 tanda tangan tengah, 9 jumlah, 10 jumlah rupiah, 11 tulisan tanpa garis, 12 tebal tanpa garis.
+  function gayaDaftar() {
+    const f = function (ukuran, tebal) { return '<font>' + (tebal ? '<b/>' : '') + '<sz val="' + ukuran + '"/><name val="Bookman Old Style"/><family val="1"/></font>'; };
+    const sisi = ['left', 'right', 'top', 'bottom'].map(function (s) { return '<' + s + ' style="thin"><color auto="1"/></' + s + '>'; }).join('');
+    const x = function (font, isi, garis, rata, lain, angka) { return '<xf numFmtId="' + (angka ? 164 : 0) + '" fontId="' + font + '" fillId="' + isi + '" borderId="' + garis + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"' + (rata ? ' horizontal="' + rata + '"' : '') + (lain || '') + '/></xf>'; };
+    const bungkus = ' wrapText="1"', muat = ' shrinkToFit="1"';
+    return KEPALA + '<styleSheet xmlns="' + RUANG + 'spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="_-[$Rp-421]* #,##0_-;\\-[$Rp-421]* #,##0_-;_-[$Rp-421]* &quot;-&quot;_-;_-@_-"/></numFmts>' +
+      '<fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' + f(10) + f(11) + f(11, true) + '</fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="' + hex(BIRU) + '"/></patternFill></fill></fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' + sisi + '<diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="13"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      x(2, 0, 0, 'center') + x(1, 0, 1, 'center', bungkus) + x(1, 0, 1, 'center') + x(1, 0, 1, 'left', muat) + x(1, 0, 1, 'center', bungkus) + x(1, 0, 1, '', muat, true) + x(1, 0, 1, 'left') + x(1, 0, 1, 'center') +
+      x(3, 2, 1, 'center') + x(3, 2, 1, '', muat, true) + x(2, 0, 0, 'center') + x(3, 0, 0, 'center') + '</cellXfs></styleSheet>';
+  }
+  function ribuan(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, '.'); }
+  /** d: {kecamatan, tahun, bulan: 'Januari s/d Maret', lama: 3, honor, infaq, unit: [{nama, kampung, no, ustadz: [nama]}], pejabat} */
+  function susunDaftar(jenis, d) {
+    const J = DAFTAR[jenis], n = J.lebar.length, lintang = jenis === 'lintang', uang = jenis !== 'absen', nilai = jenis === 'infaq' ? d.infaq : d.honor * d.lama;
+    const kolom = ['NO', 'NAMA', 'NPWP / GOL', 'NAMA DAN ALAMAT\nTKA-TPA-TQA', 'NO UNIT'].concat(lintang ? ['HONORARIUM / BULAN\n' + ribuan(d.honor) + ',- X ' + d.lama + ' BULAN', 'PPH 21', 'JUMLAH YANG DITERIMA'] : uang ? ['JUMLAH YANG DITERIMA'] : [], 'TANDA TANGAN');
+    const baris = [], gabungan = [], patah = [], akhir = hurufKolom(n - 1);
+    const sel = function (r, k, v, gaya, rumus) {
+      const alamat = hurufKolom(k) + r;
+      if (typeof v === 'number') return '<c r="' + alamat + '" s="' + gaya + '">' + (rumus ? '<f>' + rumus + '</f>' : '') + '<v>' + v + '</v></c>';
+      return v ? '<c r="' + alamat + '" s="' + gaya + '" t="inlineStr"><is><t xml:space="preserve">' + xml(v) + '</t></is></c>' : '<c r="' + alamat + '" s="' + gaya + '"/>';
+    };
+    /** isi: [[nilai, gaya, rumus], ...] untuk setiap kolom, atau kosong. */
+    const tambah = function (tinggi, isi) {
+      const r = baris.length + 1;
+      baris.push('<row r="' + r + '" ht="' + tinggi + '" customHeight="1">' + isi.map(function (x, k) { return x ? sel(r, k, x[0], x[1], x[2]) : ''; }).join('') + '</row>');
+      return r;
+    };
+    const satukan = function (r, a, b, r2) { gabungan.push(hurufKolom(a) + r + ':' + hurufKolom(b) + (r2 || r)); };
+    const penuh = function (tinggi, teks, gaya) { satukan(tambah(tinggi, [[teks, gaya]]), 0, n - 1); };
+
+    // Ukuran kertas Legal seperti contohnya. Diperkecil secukupnya supaya lebarnya pas satu halaman.
+    const tepi = J.mendatar ? { kiri: .6, kanan: .5, atas: .6, bawah: .6 } : { kiri: .75, kanan: .4, atas: .7, bawah: .7 };
+    const lebar = J.lebar.reduce(function (a, w) { return a + Math.floor(w * 7 + 5) * .75; }, 0);
+    const skala = Math.min(100, Math.floor(((J.mendatar ? LEGAL.P : LEGAL.L) - (tepi.kiri + tepi.kanan) * 72) / lebar * 97));
+    const muatan = ((J.mendatar ? LEGAL.L : LEGAL.P) - (tepi.atas + tepi.bawah) * 72) / skala * 97;
+
+    [J.kepala + (/DSI/.test(J.kepala) ? d.tahun : ''), 'Honorarium / Jasa Guru Pengajian Kecamatan ' + d.kecamatan, 'Kegiatan Penyelenggaraan  Pengajian di Gampong', 'Tahun Anggaran ' + d.tahun, 'Bulan ' + d.bulan + ' ' + d.tahun]
+      .forEach(function (t) { penuh(16, t, 1); });
+    tambah(8, []);
+    const kepalaTabel = 46, rKepala = tambah(kepalaTabel, kolom.map(function (t) { return [t, 2]; })), awal = rKepala + 1;
+    const muatHuruf = Math.floor(J.lebar[3] * 1.02);
+    const kelompok = d.unit.map(function (u) {
+      const alamat = u.nama + (u.kampung ? '\n' + (/^(kp|kampung|desa)\b/i.test(u.kampung) ? '' : 'Kp. ') + u.kampung : '');
+      const teksnya = alamat.split('\n').reduce(function (a, t) { return a + Math.max(1, Math.ceil(t.length / muatHuruf)); }, 0);
+      return { u: u, alamat: alamat, tinggi: Math.max(J.tinggi, Math.ceil((teksnya * 14 + 4) / u.ustadz.length)) };
+    });
+    const kaki = (uang ? 24 : 0) + (lintang ? 16 * 10 : J.tim ? 20 + 10 + 18 * 2 + 28 * 4 : 0);
+    let terpakai = 5 * 16 + 8 + kepalaTabel, no = 0;
+    kelompok.forEach(function (k, i) {
+      const perlu = k.tinggi * k.u.ustadz.length, terakhir = i === kelompok.length - 1;
+      // Satu unit tidak dipotong di tengah, dan tanda tangan selalu sehalaman dengan unit terakhir.
+      if (i && terpakai + perlu + (terakhir ? kaki : 0) > muatan) { patah.push(baris.length); terpakai = kepalaTabel; }
+      terpakai += perlu;
+      const r1 = baris.length + 1;
+      k.u.ustadz.forEach(function (nama, q) {
+        const r = baris.length + 1;
+        no++;
+        tambah(k.tinggi, [[no, 3], [nama, 4], ['', 3], [q ? '' : k.alamat, 5], [q ? '' : String(k.u.no || ''), 5]]
+          .concat(lintang ? [[nilai, 6], ['', 6], [nilai, 6, 'F' + r + '-G' + r]] : uang ? [[nilai, 6]] : [], [[no, no % 2 ? 7 : 8]]));
+      });
+      if (k.u.ustadz.length > 1) [3, 4].forEach(function (c) { satukan(r1, c, c, baris.length); });
+    });
+    if (uang) {
+      const r = baris.length + 1, jumlah = function (h) { return [nilai * no, 10, 'SUM(' + h + awal + ':' + h + (r - 1) + ')']; };
+      tambah(24, [['JUMLAH', 9], ['', 9], ['', 9], ['', 9], ['', 9], jumlah('F')].concat(lintang ? [['', 9], jumlah('H')] : [], [['', 9]]));
+      satukan(r, 0, 4);
+    }
+    const P = d.pejabat, takengon = 'Takengon,                              ' + d.tahun;
+    if (lintang) {
+      const tiga = function (a, b, c) { const r = tambah(16, [a && [a, 11], 0, 0, 0, b && [b, 11], 0, 0, c && [c, 11]]); satukan(r, 0, 3); satukan(r, 4, 6); satukan(r, 7, 8); };
+      const nip = function (v) { return v ? 'Nip. ' + v : ''; };
+      tiga('', '', takengon);
+      tiga('Setuju dibayar,');
+      tiga("Kepala Dinas Syari'at Islam", 'Bendahara Pengeluaran', 'PPTK');
+      tiga('Kabupaten Aceh Tengah');
+      for (let i = 0; i < 3; i++) tambah(16, []);
+      tiga(P.kadis_nama, P.bendahara_nama, P.pptk_nama);
+      tiga(P.kadis_pangkat, nip(P.bendahara_nomor), nip(P.pptk_nomor));
+      tiga(nip(P.kadis_nomor));
+    } else if (J.tim) {
+      satukan(tambah(20, [0, 0, 0, 0, 0, [takengon, 11]]), 5, 6);
+      tambah(10, []);
+      penuh(18, 'TIM PENYALURAN HONORARIUM', 12);
+      const empat = function (tinggi, a, b, c, t, gaya) { const r = tambah(tinggi, [[a, 3], [b, 3], ['', 3], [c, 3], ['', 3], [t, gaya], ['', gaya]]); satukan(r, 1, 2); satukan(r, 3, 4); satukan(r, 5, 6); };
+      empat(18, 'NO', 'NAMA', 'TIM', 'TANDA TANGAN', 3);
+      for (let i = 1; i <= 4; i++) empat(28, i, '', '', i, i % 2 ? 7 : 8);
+    }
+
+    const M = 'application/vnd.openxmlformats-officedocument.', nama = d.kecamatan.toUpperCase().slice(0, 31), hub = function (x) { return KEPALA + '<Relationships xmlns="' + RUANG + 'package/2006/relationships">' + x.map(function (y, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + HUB + '/' + y[0] + '" Target="' + y[1] + '"/>'; }).join('') + '</Relationships>'; };
+    return zip([
+      ['[Content_Types].xml', KEPALA + '<Types xmlns="' + RUANG + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + M + 'spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="' + M + 'spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + M + 'spreadsheetml.worksheet+xml"/></Types>'],
+      ['_rels/.rels', hub([['officeDocument', 'xl/workbook.xml']])],
+      ['xl/workbook.xml', KEPALA + '<workbook xmlns="' + RUANG + 'spreadsheetml/2006/main" xmlns:r="' + HUB + '"><sheets><sheet name="' + nama + '" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">\'' + nama + '\'!$A$1:$' + akhir + '$' + baris.length + '</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">\'' + nama + '\'!$' + rKepala + ':$' + rKepala + '</definedName></definedNames></workbook>'],
+      ['xl/_rels/workbook.xml.rels', hub([['worksheet', 'worksheets/sheet1.xml'], ['styles', 'styles.xml']])],
+      ['xl/styles.xml', gayaDaftar()],
+      ['xl/worksheets/sheet1.xml', KEPALA + '<worksheet xmlns="' + RUANG + 'spreadsheetml/2006/main" xmlns:r="' + HUB + '"><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane ySplit="' + rKepala + '" topLeftCell="A' + awal + '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>' +
+        J.lebar.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + baris.join('') + '</sheetData><mergeCells count="' + gabungan.length + '">' + gabungan.map(function (g) { return '<mergeCell ref="' + g + '"/>'; }).join('') + '</mergeCells>' +
+        '<pageMargins left="' + tepi.kiri + '" right="' + tepi.kanan + '" top="' + tepi.atas + '" bottom="' + tepi.bawah + '" header="0.3" footer="0.3"/><pageSetup paperSize="5" scale="' + skala + '" orientation="' + (J.mendatar ? 'landscape' : 'portrait') + '"/>' +
+        (patah.length ? '<rowBreaks count="' + patah.length + '" manualBreakCount="' + patah.length + '">' + patah.map(function (r) { return '<brk id="' + r + '" max="16383" man="1"/>'; }).join('') + '</rowBreaks>' : '') + '</worksheet>'],
+    ]);
+  }
+
+  window.UNDUHAN = { FOTO: FOTO, daftar: susunDaftar, susun: function (jenis, format, isi) { return format === 'pdf' ? susunPdf(jenis, isi) : susunExcel(jenis, isi); } };
 })();
