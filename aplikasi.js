@@ -2338,6 +2338,22 @@ function alamatWa(hp, teks) {
   return 'https://wa.me/' + (hp ? hp.replace(/^0/, '62') : '') + (teks ? '?text=' + encodeURIComponent(teks) : '');
 }
 
+/** Pesan singkat sesuai yang belum selesai di unit itu. Kosong bila tidak ada yang perlu dikerjakan operatornya. */
+function pesanPengingat(u, nama) {
+  const kurang = WAJIB.filter(function (L) { return !nilaiBagian(u, L); });
+  // Jumlah santri yang menunggu keputusan admin kabupaten bukan lagi tugas operator.
+  const tugas = kurang.filter(function (L) { return L.k !== 'santri' || !santriMenunggu(u); });
+  const tempat = '*' + namaUnit(u) + '*' + (u.kampung ? ' (' + u.kampung + ')' : '');
+  let isi;
+  if (statusUnit(u) === 'kosong') isi = 'Data ' + tempat + ' belum diisi. Mohon kesediaannya untuk mengisi dan mengirimkannya.';
+  else if (tugas.length) isi = 'Data ' + tempat + ' belum selesai. Yang belum: ' + gabungDan(tugas.map(function (L) { return L.label.toLowerCase(); })) + '. Mohon dilengkapi, lalu dikirim.';
+  else if (kurang.length) return '';
+  else if (!u.dikonfirmasi) isi = 'Data ' + tempat + ' sudah lengkap, tetapi belum dikirim. Mohon diperiksa, lalu tekan *Ya, semua benar. Kirim*.';
+  else if (belumLapor(u)) isi = 'Laporan ' + u.laporan.judul + ' ' + tempat + (u.laporan.dikirim ? ' perlu dikirim lagi karena datanya berubah.' : ' belum dikirim.') + ' Mohon diperiksa, lalu dikirim.';
+  else return '';
+  return "Assalamu'alaikum Ustadz/ah" + (nama ? ' ' + nama : '') + '.\n\n' + isi + '\n\nBuka di sini:\n' + location.origin + location.pathname +
+    '\n\nBila ada kesulitan, silakan balas pesan ini. Terima kasih, Ustadz/ah.\n' + (kab() ? 'Admin LPPTKA BKPRMI Kabupaten Aceh Tengah' : 'Supervisor Kecamatan ' + u.kecamatan);
+}
 function kecUnit() {
   const u = kini(), a = kec.data.akses[u.id], status = statusUnit(u), induk = u.cabang && unitKec(u.induk);
   const isi = [gabung(buat('div', 'kepala-daftar'), [huruf(u.nama), gabung(buat('div'), [buat('h2', '', namaUnit(u)), buat('p', 'bantuan', [u.kampung, kab() && 'Kecamatan ' + u.kecamatan, u.no_unit ? 'Unit ' + u.no_unit : 'Belum ada no unit'].filter(Boolean).join(' · '))])]),
@@ -2353,7 +2369,7 @@ function kecUnit() {
       const ya = tombol('Benar, ini operatornya', 'utama', function () { benarkan(ya, u.id); });
       isi.push(buat('p', 'lama', 'Pendaftar baru. Mohon pastikan nomor ini memang milik operatornya.'), ya, buat('p'));
     }
-    if (a) isi.push(berikon(tautan('Hubungi lewat WhatsApp', '', alamatWa(a.hp)), 'wa'));
+    if (a) isi.push(berikon(tautan('Hubungi lewat WhatsApp', '', alamatWa(a.hp, pesanPengingat(u, a.nama))), 'wa'));
     isi.push(berikon(tombol('Kirim link pengisian', '', function () { pergi({ layar: 'k-link', unit: u.id }); }), 'kirim'),
       berikon(tombol(a ? 'Ganti nomor atau reset PIN' : 'Isi nomor operator', '', function () { pergi({ layar: 'k-nomor', unit: u.id }); }), 'kunci'));
   }
